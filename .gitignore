@@ -11,3 +11,6 @@ results/*.npy
 node_modules/
 frontend/node_modules/
 
+
+# Local-only baseline output (Phase 0 of revamp)
+docs/baseline_before_revamp.txt
