@@ -43,7 +43,9 @@ app.add_middleware(
 
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "Data"
-STATIC_DIR = BASE_DIR / "static"
+# Legacy static UI (pre-React). Still served at /static: the React UI loads
+# /static/placeholder.png and "/" falls back to legacy_ui/index.html if frontend/dist is missing.
+STATIC_DIR = BASE_DIR / "legacy_ui"
 RESULTS_DIR = BASE_DIR / "results"
 SAMPLES_DIR = BASE_DIR / "samples"  # 2 demo images per class, committed to the repo
 
