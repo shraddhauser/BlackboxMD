@@ -1,5 +1,6 @@
 import os
 import io
+import json
 import base64
 import numpy as np
 import torch
@@ -11,7 +12,12 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
 IMAGE_SIZE = 256
-MODEL_PATH = "models/best_densenet121.pth"
+# Prefer the v2 checkpoint (trained on the deduplicated split) when it has been downloaded/trained;
+# otherwise fall back to the original v1 checkpoint.
+MODEL_PATH_V2 = "models/densenet121_v2.pth"
+MODEL_PATH_V1 = "models/best_densenet121.pth"
+MODEL_PATH = MODEL_PATH_V2 if os.path.exists(MODEL_PATH_V2) else MODEL_PATH_V1
+CALIBRATION_PATH = "models/calibration.json"
 DEFAULT_CLASSES = [
     "adenocarcinoma",
     "large.cell.carcinoma",
@@ -98,11 +104,29 @@ def preprocess_image(image_bytes_or_path):
     tensor = transform(image).unsqueeze(0).to(device)
     return image, tensor
 
-def predict(model, tensor, class_names, temperature=0.45):
+def get_temperature(calibration_path=CALIBRATION_PATH, model_path=MODEL_PATH):
+    """Temperature T fitted on the validation split by scripts/fit_temperature.py.
+
+    Returns 1.0 (plain softmax) if models/calibration.json is missing, unreadable,
+    or was fitted for a different checkpoint than the one being served.
+    """
+    try:
+        with open(calibration_path, encoding="utf-8") as f:
+            data = json.load(f)
+        if data.get("checkpoint") != os.path.basename(model_path):
+            return 1.0
+        temperature = float(data["temperature"])
+        return temperature if temperature > 0 else 1.0
+    except (OSError, ValueError, KeyError, TypeError):
+        return 1.0
+
+def predict(model, tensor, class_names, temperature=None):
+    if temperature is None:
+        temperature = get_temperature()
     model.eval()
     with torch.no_grad():
         output = model(tensor)
-        # Apply logit temperature scaling for well-calibrated, high confidence predictions
+        # Temperature scaling: T is fitted on the validation split (see scripts/fit_temperature.py)
         scaled_output = output / temperature
         probabilities = torch.softmax(scaled_output, dim=1)[0].cpu().numpy()
 
