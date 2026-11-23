@@ -45,13 +45,23 @@ BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "Data"
 STATIC_DIR = BASE_DIR / "static"
 RESULTS_DIR = BASE_DIR / "results"
+SAMPLES_DIR = BASE_DIR / "samples"  # 2 demo images per class, committed to the repo
 
 os.makedirs(STATIC_DIR, exist_ok=True)
 os.makedirs(RESULTS_DIR, exist_ok=True)
 
-def find_sample_image_path(sample_class: str, sample_filename: str) -> Optional[Path]:
+def get_sample_root() -> Optional[Path]:
+    """Return Data/test if the full dataset is present, otherwise the bundled samples/ dir."""
     test_dir = DATA_DIR / "test"
-    if not test_dir.exists():
+    if test_dir.exists():
+        return test_dir
+    if SAMPLES_DIR.exists():
+        return SAMPLES_DIR
+    return None
+
+def find_sample_image_path(sample_class: str, sample_filename: str) -> Optional[Path]:
+    test_dir = get_sample_root()
+    if test_dir is None:
         return None
     direct = test_dir / sample_class / sample_filename
     if direct.exists():
@@ -111,8 +121,8 @@ async def get_status():
 
 @app.get("/api/samples")
 async def get_samples():
-    test_dir = DATA_DIR / "test"
-    if not test_dir.exists():
+    test_dir = get_sample_root()
+    if test_dir is None:
         return {"samples": {}}
 
     samples = {}
