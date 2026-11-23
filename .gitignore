@@ -17,3 +17,6 @@ docs/baseline_before_revamp.txt
 
 # Dataset (download with scripts/download_data.md)
 Data/
+
+# Model weights (download with scripts/download_weights.py)
+models/*.pth
