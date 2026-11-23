@@ -14,3 +14,6 @@ frontend/node_modules/
 
 # Local-only baseline output (Phase 0 of revamp)
 docs/baseline_before_revamp.txt
+
+# Dataset (download with scripts/download_data.md)
+Data/
