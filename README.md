@@ -109,7 +109,7 @@ Dataset characteristics used in the current implementation:
 | ------------------- | ----------------------------- |
 | Task                | Lung cancer CT classification |
 | Number of classes   | 4                             |
-| Test images         | 315                           |
+| Images evaluated    | 846 unique (see Results)      |
 | Input size          | 256 × 256                     |
 | Dataset source      | Kaggle Chest CT-Scan Images   |
 | Classification type | Multi-class                   |
@@ -155,43 +155,75 @@ The final classification head is adapted for the four lung CT classes.
 | ----------------- | ------------- |
 | Backbone          | DenseNet-121  |
 | Pretraining       | ImageNet      |
-| Optimizer         | Adam          |
-| Learning rate     | 0.0001        |
-| Loss function     | Cross-Entropy |
-| Epochs            | 20            |
+| Optimizer         | AdamW (weight decay 0.0001) |
+| Learning rate     | 0.0004, cosine annealing |
+| Loss function     | Cross-Entropy, label smoothing 0.05 |
+| Epochs            | 12, best epoch chosen on validation accuracy |
+| Batch size        | 16            |
+| Trainable layers  | denseblock3, denseblock4, norm5, classifier |
 | Number of classes | 4             |
 | Input size        | 256 × 256     |
 
-The best validation checkpoint was selected rather than automatically using the final epoch. The best validation accuracy was **95.83% at epoch 7**.
+Source: `train.py`. Per-epoch history: `results/train_history_v3_cv.json`.
 
 ---
 
 #  Current Results
 
-The current prototype achieved:
+### Grouped 5-fold cross-validation: 81.8% ± 9.8% accuracy
 
-### **96.19% Test Accuracy**
+Near-duplicate images are grouped (pHash + ImageNet DenseNet-121 embeddings) and a group is never split
+between training, validation and test. Each of the 846 unique images is tested exactly once, by a model
+that never saw its group.
 
-on the current test set of **315 images**.
+| Metric (mean ± std over 5 folds) | Value |
+| -------------------------------- | ----: |
+| Accuracy                         | 81.8% ± 9.8% |
+| Macro-F1                         | 0.819 ± 0.107 |
+| ECE, uncalibrated                | 0.096 ± 0.027 |
+| ECE, after temperature scaling   | 0.131 ± 0.088 |
 
-### Class-wise performance
+| Class                   | Recall (mean ± std) | Images |
+| ----------------------- | ------------------: | -----: |
+| Adenocarcinoma          |       0.920 ± 0.008 |    337 |
+| Large Cell Carcinoma    |       0.719 ± 0.345 |    186 |
+| Normal                  |       0.895 ± 0.086 |     66 |
+| Squamous Cell Carcinoma |       0.760 ± 0.183 |    257 |
 
-| Class                   | Precision | Recall | F1-Score |
-| ----------------------- | --------: | -----: | -------: |
-| Adenocarcinoma          |     0.991 |  0.917 |    0.952 |
-| Large Cell Carcinoma    |     0.879 |  1.000 |    0.936 |
-| Normal                  |     1.000 |  0.982 |    0.991 |
-| Squamous Cell Carcinoma |     0.957 |  0.989 |    0.973 |
+| Fold | Test images | Accuracy | Macro-F1 |
+| ---: | ----------: | -------: | -------: |
+|    0 |         178 |    69.7% |    0.665 |
+|    1 |         167 |    94.0% |    0.934 |
+|    2 |         167 |    86.8% |    0.877 |
+|    3 |         167 |    84.4% |    0.861 |
+|    4 |         167 |    74.3% |    0.760 |
 
-### Observed confusion
+Source: `results/metrics_v3_cv.json`, produced by `python evaluate.py --cv 5`; per-image logits are in
+`results/predictions_v3_cv.csv`.
 
-The main systematic confusion in the current evaluation occurred between:
+![Confusion matrix, held-out folds combined](docs/images/confusion_matrix_v3_cv.png)
 
-**Adenocarcinoma ↔ Large Cell Carcinoma**
+### How to read these numbers
 
-while the Normal class was classified with very high performance.
+* **The spread is large.** Folds range from 69.7% to 94.0%. A single split can land anywhere in that range.
+* **The main errors are cancers predicted as adenocarcinoma:** 52 of 186 large cell and 50 of 257 squamous
+  cell images. Adenocarcinoma is the largest class.
+* **Fold 0 depends on one group.** All 47 of its large cell images belong to one near-duplicate group, and the
+  model got 7 of them right (`data_splits/folds_v3.csv`).
+* **Temperature scaling did not help.** Mean ECE got worse, and the fitted temperature ranged from 0.61 to 3.08
+  across folds. Treat displayed confidence as uncalibrated.
+* **Some leakage may remain.** The dataset has no patient IDs, so the groups only approximate patients.
+* These results are not clinical diagnostic accuracy.
 
-> **Important:** These results represent the current prototype's performance on its available test set and should not be interpreted as clinical diagnostic accuracy.
+### Earlier single split (v2): optimistic, superseded
+
+| Evaluation | Test images | Accuracy | Source |
+| ---------- | ----------: | -------: | ------ |
+| v2, byte-identical copies removed only | 127 | 99.2% | `results/metrics_v2.json` |
+
+98 of those 127 test images share a near-duplicate group with a training image (checked in
+`tests/data/test_group_integrity.py`), so 99.2% mostly measures recognition of images like the ones the model
+trained on. Use the cross-validation result.
 
 ---
 
@@ -577,14 +609,13 @@ Pass the prediction and Grad-CAM information to the explanation layer.
 | CT preprocessing          | ✅ Completed                    |
 | DenseNet-121 classifier   | ✅ Completed                    |
 | Model evaluation          | ✅ Completed                    |
-| 96.19% test accuracy      | ✅ Achieved on current test set |
+| Grouped 5-fold CV         | ✅ Completed (see Results)      |
 | Grad-CAM                  | ✅ Implemented                  |
 | Grad-CAM validation       | ✅ Completed                    |
 | Rule-based NLP            | ✅ Implemented                  |
 | LLM-prompt explanation    | ✅ Implemented                  |
 | FastAPI integration       | 🔄 Next                        |
 | React dashboard           | 🔄 Next                        |
-| Cross-validation          | 🔄 Planned                     |
 | Larger dataset validation | 🔄 Planned                     |
 | EHR/FHIR integration      | 🔮 Future                      |
 | Hindi/Hinglish NLP        | 🔮 Future                      |
