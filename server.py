@@ -52,6 +52,13 @@ SAMPLES_DIR = BASE_DIR / "samples"  # 2 demo images per class, committed to the 
 os.makedirs(STATIC_DIR, exist_ok=True)
 os.makedirs(RESULTS_DIR, exist_ok=True)
 
+def read_image(source):
+    """preprocess_image(), but bad image data becomes a 400 instead of a 500."""
+    try:
+        return preprocess_image(source)
+    except (OSError, SyntaxError, ValueError, Image.DecompressionBombError):
+        raise HTTPException(status_code=400, detail="The file is not a readable image")
+
 def get_sample_root() -> Optional[Path]:
     """Return Data/test if the full dataset is present, otherwise the bundled samples/ dir."""
     test_dir = DATA_DIR / "test"
@@ -158,13 +165,13 @@ async def handle_predict(
     try:
         if file is not None:
             contents = await file.read()
-            original_image, image_tensor = preprocess_image(contents)
+            original_image, image_tensor = read_image(contents)
             source = f"Uploaded file: {file.filename}"
         elif sample_class and sample_filename:
             image_path = find_sample_image_path(sample_class, sample_filename)
             if not image_path:
                 raise HTTPException(status_code=404, detail="Sample image file not found")
-            original_image, image_tensor = preprocess_image(image_path)
+            original_image, image_tensor = read_image(image_path)
             source = f"Sample: {sample_class}/{sample_filename}"
         else:
             raise HTTPException(status_code=400, detail="Must provide an uploaded image file or sample_class and sample_filename")
@@ -196,6 +203,8 @@ async def handle_predict(
             "clean_probabilities": clean_probabilities,
             "original_image_base64": f"data:image/png;base64,{orig_b64}"
         }
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -214,13 +223,13 @@ async def handle_explain(
     try:
         if file is not None:
             contents = await file.read()
-            original_image, image_tensor = preprocess_image(contents)
+            original_image, image_tensor = read_image(contents)
             source = f"Uploaded file: {file.filename}"
         elif sample_class and sample_filename:
             image_path = find_sample_image_path(sample_class, sample_filename)
             if not image_path:
                 raise HTTPException(status_code=404, detail="Sample image file not found")
-            original_image, image_tensor = preprocess_image(image_path)
+            original_image, image_tensor = read_image(image_path)
             source = f"Sample: {sample_class}/{sample_filename}"
         else:
             raise HTTPException(status_code=400, detail="Must provide an image file or sample identifiers")
@@ -278,6 +287,8 @@ async def handle_explain(
             "heatmap_features": primary_features,
             "nlp_explanation": nlp_explanation
         }
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -296,13 +307,13 @@ async def handle_generate_pdf_report(
     try:
         if file is not None:
             contents = await file.read()
-            original_image, image_tensor = preprocess_image(contents)
+            original_image, image_tensor = read_image(contents)
             scan_ref = scan_id or f"CT-UPLOAD-{file.filename[:8]}"
         elif sample_class and sample_filename:
             image_path = find_sample_image_path(sample_class, sample_filename)
             if not image_path:
                 raise HTTPException(status_code=404, detail="Sample image file not found")
-            original_image, image_tensor = preprocess_image(image_path)
+            original_image, image_tensor = read_image(image_path)
             scan_ref = scan_id or f"CT-{sample_class[:6]}-{sample_filename.split('.')[0]}"
         else:
             raise HTTPException(status_code=400, detail="Must provide an image file or sample identifiers")
@@ -349,6 +360,8 @@ async def handle_generate_pdf_report(
                 "Content-Disposition": f'attachment; filename="{filename}"'
             }
         )
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"PDF generation error: {str(e)}")
 
@@ -386,6 +399,8 @@ async def handle_export_custom_pdf(payload: Dict[str, Any] = Body(...)):
                 "Content-Disposition": f'attachment; filename="{filename}"'
             }
         )
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Custom PDF export error: {str(e)}")
 
