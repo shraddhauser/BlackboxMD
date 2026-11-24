@@ -44,7 +44,7 @@ for cls_name, filename in test_cases:
     e_data = exp_res.json()
     feats = e_data.get("heatmap_features") or {}
     nlp = e_data.get("nlp_explanation") or {}
-    print(f"    [Features] Location: {feats.get('location')} | Area: {feats.get('region_size_str')} | Intensity: {feats.get('activation_intensity_str')}")
+    print(f"    [Features] Location: {feats.get('location')} | Area: {feats.get('attention_area_str')} | Spread: {feats.get('concentration')}")
     print(f"    [NLP] \"{nlp.get('primary_explanation')}\"")
 
     # 3. PDF Report

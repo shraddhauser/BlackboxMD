@@ -1,14 +1,15 @@
 """
-BLACKBOX MD — Medical PDF Report Generator
-Module 7 of the BlackBoxMD-XAI Diagnostic Pipeline.
+BLACKBOX MD — PDF Report Generator
+Module 7 of the BlackBoxMD-XAI pipeline.
 
-Generates official, exportable clinical diagnostic PDF reports containing:
-- Clinical case metadata & timestamp
-- Original CT scan & Grad-CAM Heatmap side-by-side
-- Diagnostic prediction & confidence metric
-- Key quantitative spatial insights (Location, Area %, Intensity)
-- Clinical NLP Explanation & Radiological Impression
-- Full 4-class differential probability breakdown
+Renders the model output as a PDF:
+- input image and model attention map
+- model prediction and confidence
+- where model attention lies, in image coordinates (not for a Normal prediction)
+- template explanation
+- probabilities of all 4 classes
+
+Only values passed in are printed. Missing values are left out, never filled with defaults.
 """
 
 import io
@@ -19,6 +20,7 @@ from typing import Dict, Any, Optional, Union
 from xml.sax.saxutils import escape
 from PIL import Image
 
+from xai.nlp_explainer import DISCLAIMER, LOCATION_NOTE, attention_text, is_normal
 from reportlab.lib.pagesizes import letter
 from reportlab.lib import colors
 from reportlab.lib.units import inch
@@ -54,7 +56,9 @@ def _image_to_pil(img_input: Union[Image.Image, str, bytes]) -> Image.Image:
     return Image.new("RGB", (256, 256), color=(20, 20, 20))
 
 def _pil_to_reportlab_image(pil_img: Image.Image, width=2.4*inch, height=2.4*inch) -> RLImage:
-    """Converts a PIL Image into a ReportLab flowable image using in-memory bytes."""
+    """Converts a PIL Image into a ReportLab flowable that fits the box and keeps its proportions."""
+    scale = min(width / pil_img.width, height / pil_img.height)
+    width, height = pil_img.width * scale, pil_img.height * scale
     buf = io.BytesIO()
     pil_img.save(buf, format="PNG")
     buf.seek(0)
@@ -64,13 +68,13 @@ def generate_pdf_report(
     original_image: Union[Image.Image, str, bytes],
     gradcam_image: Union[Image.Image, str, bytes],
     prediction_data: Dict[str, Any],
-    features: Dict[str, Any],
+    features: Optional[Dict[str, Any]],
     nlp_data: Dict[str, Any],
     scan_id: Optional[str] = None,
     patient_id: Optional[str] = None
 ) -> bytes:
     """
-    Builds an end-to-end medical clinical diagnostic report in PDF format.
+    Builds the PDF report of one model output.
     Returns the PDF document as bytes.
     """
     buffer = io.BytesIO()
@@ -152,8 +156,8 @@ def generate_pdf_report(
 
     header_table_data = [
         [
-            Paragraph("<b>BLACKBOX <font color='#0284c7'>MD</font></b><br/><font size='8' color='#64748b'>Comparative Explainable AI • Pulmonary Oncology Diagnostic System</font>", title_style),
-            Paragraph(f"<b>Report ID:</b> {scan_ref}<br/><b>Study Date:</b> {now_str}<br/><b>Subject:</b> {pat_ref}", subtitle_style)
+            Paragraph("<b>BLACKBOX <font color='#0284c7'>MD</font></b><br/><font size='8' color='#64748b'>Explainable AI research prototype • not for clinical use</font>", title_style),
+            Paragraph(f"<b>Report ID:</b> {scan_ref}<br/><b>Generated:</b> {now_str}<br/><b>Subject:</b> {pat_ref}", subtitle_style)
         ]
     ]
     header_table = Table(header_table_data, colWidths=[330, 210])
@@ -183,8 +187,8 @@ def generate_pdf_report(
 
     diag_box_data = [
         [
-            Paragraph(f"<font size='9' color='#64748b'>PREDICTED CLINICAL DIAGNOSIS</font><br/><b><font size='16' color='{status_text_color}'>{pred_class.upper()}</font></b>", body_style),
-            Paragraph(f"<font size='9' color='#64748b'>DIAGNOSTIC CONFIDENCE</font><br/><b><font size='16' color='#0284c7'>{conf_pct:.1f}%</font></b><br/><font size='8' color='#64748b'>DenseNet-121 Softmax</font>", subtitle_style)
+            Paragraph(f"<font size='9' color='#64748b'>MODEL PREDICTION</font><br/><b><font size='16' color='{status_text_color}'>{pred_class.upper()}</font></b>", body_style),
+            Paragraph(f"<font size='9' color='#64748b'>MODEL CONFIDENCE</font><br/><b><font size='16' color='#0284c7'>{conf_pct:.1f}%</font></b><br/><font size='8' color='#64748b'>DenseNet-121 Softmax</font>", subtitle_style)
         ]
     ]
     diag_box = Table(diag_box_data, colWidths=[360, 180])
@@ -199,7 +203,7 @@ def generate_pdf_report(
     story.append(Spacer(1, 14))
 
     # 3. Visual Evidence (CT Scan + Grad-CAM Heatmap Side-by-Side)
-    story.append(Paragraph("<b>1. Imaging Evidence & XAI Localization Map</b>", section_heading))
+    story.append(Paragraph("<b>1. Input Image and Model Attention Map</b>", section_heading))
 
     pil_orig = _image_to_pil(original_image)
     pil_gradcam = _image_to_pil(gradcam_image)
@@ -210,8 +214,8 @@ def generate_pdf_report(
     images_table_data = [
         [rl_orig, rl_gradcam],
         [
-            Paragraph("<b>Figure 1A:</b> Raw Input Chest CT Slice (256×256)", subtitle_style),
-            Paragraph("<b>Figure 1B:</b> Grad-CAM Activation Heatmap Overlay", subtitle_style)
+            Paragraph("<b>Figure 1A:</b> Input image", subtitle_style),
+            Paragraph("<b>Figure 1B:</b> Model attention (Grad-CAM) overlay", subtitle_style)
         ]
     ]
     images_table = Table(images_table_data, colWidths=[270, 270])
@@ -224,51 +228,52 @@ def generate_pdf_report(
     story.append(images_table)
     story.append(Spacer(1, 12))
 
-    # 4. Quantitative Spatial Insights Table (Flowchart Step 5 / Step 7)
-    story.append(Paragraph("<b>2. Heatmap Feature Extraction (Quantitative Insights)</b>", section_heading))
+    # 4. Model attention in image coordinates. A Normal prediction gets no region description.
+    story.append(Paragraph("<b>2. Model Attention</b>", section_heading))
+    if is_normal(pred_class):
+        features = None
 
-    location = features.get("location", "Upper Right Lung")
-    activation_lvl = features.get("activation_level", "High")
-    region_size_str = features.get("region_size_str", f"{features.get('region_size_pct', 18.0):.1f}% of lung area")
-    intensity = features.get("activation_intensity", 0.82)
-    concentration = features.get("concentration", "High (Focal)")
-
-    insights_data = [
-        [Paragraph("<b>Metric / Parameter</b>", bold_body), Paragraph("<b>Measurement / Value</b>", bold_body), Paragraph("<b>Clinical Significance</b>", bold_body)],
-        [Paragraph("Anatomical Location", body_style), Paragraph(f"<b>{location}</b>", body_style), Paragraph("Primary lesion centroid in lung coordinate grid", subtitle_style)],
-        [Paragraph("Activation Level", body_style), Paragraph(f"<b>{activation_lvl}</b>", body_style), Paragraph("Relative gradient magnitude on final dense layer", subtitle_style)],
-        [Paragraph("Region Size", body_style), Paragraph(f"<b>{region_size_str}</b>", body_style), Paragraph("Proportion of segmented parenchyma involved", subtitle_style)],
-        [Paragraph("Activation Intensity", body_style), Paragraph(f"<b>{intensity:.2f} ({activation_lvl})</b>", body_style), Paragraph("Peak normalized attribution score (0.0 – 1.0)", subtitle_style)],
-        [Paragraph("Spatial Distribution", body_style), Paragraph(f"<b>{concentration}</b>", body_style), Paragraph("Dispersion cluster radius around lesion epicenter", subtitle_style)],
-    ]
-    insights_table = Table(insights_data, colWidths=[150, 160, 230])
-    insights_table.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#f1f5f9")),
-        ("TEXTCOLOR", (0, 0), (-1, 0), colors.HexColor("#1e293b")),
-        ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#cbd5e1")),
-        ("PADDING", (0, 0), (-1, -1), 5),
-        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f8fafc")]),
-    ]))
-    story.append(insights_table)
+    if not features:
+        # the map itself is always in Figure 1B
+        text = nlp_data.get("attention_text") or attention_text(pred_class, None, map_shown=True)
+        story.append(Paragraph(text, body_style))
+    else:
+        rows = [("Location", "location"), ("Area", "attention_area_str"), ("Spread", "concentration")]
+        insights_data = [[Paragraph("<b>Model attention</b>", bold_body), Paragraph("<b>Value</b>", bold_body)]]
+        insights_data += [
+            [Paragraph(label, body_style), Paragraph(f"<b>{escape(str(features[key]))}</b>", body_style)]
+            for label, key in rows if features.get(key)
+        ]
+        insights_table = Table(insights_data, colWidths=[150, 390])
+        insights_table.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#f1f5f9")),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.HexColor("#1e293b")),
+            ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#cbd5e1")),
+            ("PADDING", (0, 0), (-1, -1), 5),
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f8fafc")]),
+        ]))
+        story.append(insights_table)
+        story.append(Spacer(1, 4))
+        story.append(Paragraph(LOCATION_NOTE, disclaimer_style))
     story.append(Spacer(1, 12))
 
-    # 5. Clinical NLP Explanation (Flowchart Step 6 / Step 7)
-    story.append(Paragraph("<b>3. Natural Language Explanation (NLP Module)</b>", section_heading))
+    # 5. Template explanation
+    story.append(Paragraph("<b>3. Explanation (fixed templates)</b>", section_heading))
 
     primary_narrative = nlp_data.get("primary_explanation", "")
-    clinical_impression = nlp_data.get("clinical_impression", "")
-    recommended_action = nlp_data.get("recommended_action", "")
+    model_summary = nlp_data.get("model_summary", "")
+    next_step = nlp_data.get("next_step", "")
 
     nlp_box_data = [
-        [Paragraph("<b>Primary Finding:</b>", bold_body)],
+        [Paragraph("<b>Model Output:</b>", bold_body)],
         [Paragraph(f"<i>\"{primary_narrative}\"</i>", narrative_style)],
         [Spacer(1, 4)],
-        [Paragraph("<b>Formal Radiological Impression:</b>", bold_body)],
-        [Paragraph(clinical_impression, body_style)],
+        [Paragraph("<b>Summary:</b>", bold_body)],
+        [Paragraph(model_summary, body_style)],
         [Spacer(1, 4)],
-        [Paragraph("<b>Recommended Next Steps:</b>", bold_body)],
-        [Paragraph(recommended_action, body_style)]
+        [Paragraph("<b>Next Step:</b>", bold_body)],
+        [Paragraph(next_step, body_style)]
     ]
     nlp_box = Table(nlp_box_data, colWidths=[540])
     nlp_box.setStyle(TableStyle([
@@ -307,59 +312,11 @@ def generate_pdf_report(
 
     # 7. Medical Disclaimer & Footer
     disclaimer_text = (
-        "CONFIDENTIAL MEDICAL REPORT — BlackBoxMD-XAI is an artificial intelligence-assisted diagnostic research tool. "
-        "All visual explanations and automated findings must be clinically verified by a licensed radiologist or oncologist "
-        "before making diagnostic or therapeutic decisions."
+        f"RESEARCH PROTOTYPE OUTPUT, NOT A MEDICAL REPORT. {DISCLAIMER} "
+        "The attention map shows what influenced the model. It is not a finding."
     )
     story.append(HRFlowable(width="100%", thickness=0.5, color=colors.HexColor("#cbd5e1"), spaceAfter=6))
     story.append(Paragraph(disclaimer_text, disclaimer_style))
 
     doc.build(story)
     return buffer.getvalue()
-
-
-if __name__ == "__main__":
-    print("=" * 65)
-    print("BLACKBOX MD — Medical Report Generator Self-Test")
-    print("=" * 65)
-
-    # Create synthetic test images
-    img1 = Image.new("RGB", (256, 256), color=(30, 40, 50))
-    img2 = Image.new("RGB", (256, 256), color=(80, 20, 20))
-
-    pred = {
-        "predicted_class": "adenocarcinoma",
-        "confidence": 0.914,
-        "probabilities": {
-            "adenocarcinoma": 0.914,
-            "squamous.cell.carcinoma": 0.051,
-            "large.cell.carcinoma": 0.021,
-            "normal": 0.014
-        }
-    }
-    feats = {
-        "location": "Upper Right Lung",
-        "activation_level": "High",
-        "region_size_pct": 18.2,
-        "region_size_str": "18.2% of lung area",
-        "activation_intensity": 0.82,
-        "concentration": "High (Focal)"
-    }
-    nlp = {
-        "primary_explanation": "The model predicts Adenocarcinoma with 91.4% confidence. The prediction was primarily influenced by a highly activated region in the upper right portion of the lung, which occupies about 18% of the lung area.",
-        "clinical_impression": "IMPRESSION: Findings consistent with Adenocarcinoma. Saliency mapping localizes the primary diagnostic determinant to the Upper Right Lung (occupying ~18.2% of segmented lung volume) with focal concentration and peak intensity 0.82.",
-        "recommended_action": "Correlate with contrast-enhanced chest CT / PET-CT targeting the Upper Right Lung lesion.",
-        "metadata": {
-            "predicted_class": "Adenocarcinoma",
-            "confidence_percentage": 91.4
-        }
-    }
-
-    pdf_bytes = generate_pdf_report(img1, img2, pred, feats, nlp)
-    output_path = "results/test_sample_report.pdf"
-    os.makedirs("results", exist_ok=True)
-    with open(output_path, "wb") as f:
-        f.write(pdf_bytes)
-
-    print(f"[OK] Generated PDF Report: {output_path} ({len(pdf_bytes)} bytes)")
-    print("=" * 65)

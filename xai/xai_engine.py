@@ -8,8 +8,6 @@ import torch.nn as nn
 from torchvision import models, transforms
 from PIL import Image
 import matplotlib
-matplotlib.use('Agg')
-import matplotlib.pyplot as plt
 
 IMAGE_SIZE = 256
 # Prefer the v2 checkpoint (trained on the deduplicated split) when it has been downloaded/trained;
@@ -140,20 +138,19 @@ def predict(model, tensor, class_names, temperature=None):
     return predicted_index, confidence, prob_dict
 
 
+def resize_heatmap(heatmap, size):
+    """Bilinear resize of a 2D heatmap to a PIL size, i.e. (width, height)."""
+    resized = Image.fromarray(np.asarray(heatmap, dtype=np.float32)).resize(size, Image.BILINEAR)
+    return np.clip(np.asarray(resized), 0.0, 1.0)
+
 def heatmap_to_overlay(original_image, heatmap, cmap="jet", alpha=0.45):
-    orig_resized = original_image.resize((IMAGE_SIZE, IMAGE_SIZE))
-    
-    fig, ax = plt.subplots(figsize=(4, 4), dpi=100)
-    ax.imshow(orig_resized)
-    ax.imshow(heatmap, cmap=cmap, alpha=alpha)
-    ax.axis("off")
-    plt.tight_layout(pad=0)
-    
+    """Overlay at the size of the original image, as a PNG data URI."""
+    image = original_image.convert("RGB")
+    colours = matplotlib.colormaps[cmap](resize_heatmap(heatmap, image.size), bytes=True)
+    overlay = Image.blend(image, Image.fromarray(colours).convert("RGB"), alpha)
+
     buf = io.BytesIO()
-    plt.savefig(buf, format="png", bbox_inches="tight", pad_inches=0)
-    plt.close(fig)
-    buf.seek(0)
-    
+    overlay.save(buf, format="PNG")
     b64_str = base64.b64encode(buf.getvalue()).decode("utf-8")
     return f"data:image/png;base64,{b64_str}"
 
@@ -195,11 +192,11 @@ def run_gradcam(model, image_tensor, target_index, original_image):
     overlay_b64 = heatmap_to_overlay(original_image, cam)
     try:
         from xai.feature_extractor import extract_heatmap_features
-        features = extract_heatmap_features(cam, original_image)
+        features = extract_heatmap_features(cam)
     except Exception as e:
         try:
             from feature_extractor import extract_heatmap_features
-            features = extract_heatmap_features(cam, original_image)
+            features = extract_heatmap_features(cam)
         except Exception:
             features = None
 
@@ -209,7 +206,7 @@ def run_gradcam(model, image_tensor, target_index, original_image):
         "max_activation": float(np.max(cam)),
         "mean_activation": float(np.mean(cam)),
         "features": features,
-        "description": "Grad-CAM highlights regional feature maps in the final dense block that contribute most to the carcinoma prediction."
+        "description": "Model attention: areas of the final dense block that raised the score of the predicted class."
     }
 
 def run_integrated_gradients(model, image_tensor, target_index, original_image):
@@ -230,7 +227,7 @@ def run_integrated_gradients(model, image_tensor, target_index, original_image):
         overlay_b64 = heatmap_to_overlay(original_image, heatmap)
         try:
             from xai.feature_extractor import extract_heatmap_features
-            features = extract_heatmap_features(heatmap, original_image)
+            features = extract_heatmap_features(heatmap)
         except Exception:
             features = None
 
@@ -240,7 +237,7 @@ def run_integrated_gradients(model, image_tensor, target_index, original_image):
             "max_activation": float(np.max(heatmap)),
             "mean_activation": float(np.mean(heatmap)),
             "features": features,
-            "description": "Integrated Gradients satisfies completeness and implementation invariance by integrating pixel gradients along baseline path."
+            "description": "Model attention: pixel gradients integrated along a path from a black image."
         }
     except Exception as e:
         print(f"Error running Integrated Gradients: {e}")
@@ -300,7 +297,7 @@ def run_shap(model, image_tensor, target_index, original_image):
         overlay_b64 = heatmap_to_overlay(original_image, heatmap_up)
         try:
             from xai.feature_extractor import extract_heatmap_features
-            features = extract_heatmap_features(heatmap_up, original_image)
+            features = extract_heatmap_features(heatmap_up)
         except Exception:
             features = None
 
@@ -310,7 +307,7 @@ def run_shap(model, image_tensor, target_index, original_image):
             "max_activation": float(np.max(heatmap_up)),
             "mean_activation": float(np.mean(heatmap_up)),
             "features": features,
-            "description": "SHAP computes game-theoretic Shapley values to allocate feature importance evenly across spatial pixels."
+            "description": "Model attention: approximate Shapley values per pixel, computed at 128x128."
         }
     except Exception as e:
         print(f"Error running SHAP: {e}")

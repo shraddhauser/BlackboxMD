@@ -25,13 +25,12 @@ from xai.xai_engine import (
     DEFAULT_CLASSES,
     ModelUnavailableError
 )
-from xai.feature_extractor import extract_heatmap_features
-from xai.nlp_explainer import generate_clinical_explanation, clean_class_name
+from xai.nlp_explainer import generate_clinical_explanation, clean_class_name, is_normal
 from xai.report_generator import generate_pdf_report
 
 app = FastAPI(
     title="BLACKBOX MD — XAI Backend API",
-    description="Comparative Explainable AI API for Pulmonary Oncology Diagnostics",
+    description="Explainable AI research prototype for chest CT classification. Not for clinical use.",
     version="1.1.0"
 )
 
@@ -45,15 +44,12 @@ app.add_middleware(
 
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "Data"
-# Legacy static UI (pre-React). Still served at /static: the React UI loads
-# /static/placeholder.png and "/" falls back to legacy_ui/index.html if frontend/dist is missing.
-STATIC_DIR = BASE_DIR / "legacy_ui"
 RESULTS_DIR = BASE_DIR / "results"
 SAMPLES_DIR = BASE_DIR / "samples"  # 2 demo images per class, committed to the repo
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+MAX_PIXELS = 16_000_000  # overlays are rendered at the original size, so this bounds memory use
 ALLOWED_FORMATS = ("PNG", "JPEG")  # checked from the file content, not from its extension
 
-os.makedirs(STATIC_DIR, exist_ok=True)
 os.makedirs(RESULTS_DIR, exist_ok=True)
 
 # "none" is sent by the UI when no XAI method is ticked; "ig" is short for integrated_gradients.
@@ -73,9 +69,12 @@ async def read_upload(file: UploadFile) -> bytes:
         raise HTTPException(status_code=413, detail=f"The file is larger than {MAX_UPLOAD_BYTES // (1024 * 1024)} MB")
     try:
         with Image.open(io.BytesIO(contents), formats=ALLOWED_FORMATS) as image:
+            pixels = image.width * image.height
             image.verify()
     except (OSError, SyntaxError, ValueError, Image.DecompressionBombError):
         raise HTTPException(status_code=415, detail="Only valid PNG or JPEG images are accepted")
+    if pixels > MAX_PIXELS:
+        raise HTTPException(status_code=413, detail=f"The image has more than {MAX_PIXELS // 1_000_000} megapixels")
     return contents
 
 def report_filename(scan_ref) -> str:
@@ -119,15 +118,10 @@ FRONTEND_DIST = BASE_DIR / "frontend" / "dist"
 if (FRONTEND_DIST / "assets").exists():
     app.mount("/assets", StaticFiles(directory=str(FRONTEND_DIST / "assets")), name="assets")
 
-app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
-
 @app.get("/", response_class=HTMLResponse)
 async def serve_index():
     if (FRONTEND_DIST / "index.html").exists():
         return FileResponse(FRONTEND_DIST / "index.html")
-    index_path = STATIC_DIR / "index.html"
-    if index_path.exists():
-        return FileResponse(index_path)
     return HTMLResponse("<h2>BLACKBOX MD API Server running.</h2>")
 
 @app.get("/api/status")
@@ -296,12 +290,20 @@ async def handle_explain(
             if not primary_features and shap_res and shap_res.get("features"):
                 primary_features = shap_res["features"]
 
-        # Step 6: Generate Clinical NLP Explanation
+        # A Normal prediction gets no description of where the attention lies
+        if is_normal(raw_class):
+            primary_features = None
+            for result in explanations.values():
+                if result:
+                    result["features"] = None
+
+        # Step 6: Generate the template explanation
         nlp_explanation = generate_clinical_explanation(
             predicted_class=raw_class,
             confidence=confidence,
             features=primary_features,
-            probabilities=probabilities
+            probabilities=probabilities,
+            map_shown=any(explanations.values())
         )
 
         # Original image base64
@@ -336,7 +338,7 @@ async def handle_generate_pdf_report(
 ):
     """
     Step 7 Report Generator:
-    Generates and downloads a complete Medical Diagnostic PDF report.
+    Generates and downloads a PDF report of the model output.
     """
     try:
         if file is not None:
@@ -359,14 +361,15 @@ async def handle_generate_pdf_report(
         # Generate Grad-CAM for the report visual
         gcam = run_gradcam(model, image_tensor, predicted_index, original_image)
         gradcam_overlay = gcam["overlay_base64"] if gcam else original_image
-        features = gcam.get("features", {}) if gcam else {}
+        features = gcam.get("features") if gcam else None
 
         # Generate NLP Narrative
         nlp_data = generate_clinical_explanation(
             predicted_class=raw_class,
             confidence=confidence,
             features=features,
-            probabilities=probabilities
+            probabilities=probabilities,
+            map_shown=bool(gcam)
         )
 
         pred_data = {

@@ -1,8 +1,12 @@
+import base64
 import io
 
 import pytest
 from PIL import Image
+from report_checks import (all_text, assert_no_anatomy, assert_no_region_or_activation,
+                           assert_summary_matches_features)
 
+import server
 from ml_common import CANONICAL_CLASSES as CLASSES
 
 ENDPOINTS = ["/api/predict", "/api/explain", "/api/report/pdf"]
@@ -33,9 +37,13 @@ def check_predict_schema(body):
 
 def check_explain_schema(body):
     assert body["explanations"]["gradcam"]["overlay_base64"].startswith("data:image/png;base64,")
-    assert body["heatmap_features"]["location"]
-    assert body["nlp_explanation"]["primary_explanation"]
-    assert "not a diagnosis" in body["nlp_explanation"]["clinical_impression"]
+    nlp = body["nlp_explanation"]
+    assert nlp["primary_explanation"]
+    assert "not a diagnosis" in nlp["model_summary"]
+    assert_summary_matches_features(nlp, body["heatmap_features"])
+    assert_no_anatomy(all_text(body))
+    if body["predicted_class"] == "normal":
+        assert_no_region_or_activation(all_text(nlp))
 
 
 # --- no model needed -------------------------------------------------------------------------
@@ -167,6 +175,55 @@ def test_explain_gradcam(random_client, sample_image_path):
     r = random_client.post("/api/explain", data={**sample_form(sample_image_path), "method": "gradcam"})
     assert r.status_code == 200
     check_explain_schema(r.json())
+
+
+@pytest.fixture
+def predicting(random_client, monkeypatch):
+    """Make the API predict a given class, whatever the image."""
+    def set_class(cls):
+        probs = {c: (0.7 if c == cls else 0.1) for c in CLASSES}
+        monkeypatch.setattr(server, "predict", lambda *a, **k: (CLASSES.index(cls), 0.7, probs))
+        return random_client
+    return set_class
+
+
+def test_normal_result_never_mentions_a_region_or_high_activation(predicting, sample_image_path):
+    r = predicting("normal").post("/api/explain", data={**sample_form(sample_image_path), "method": "gradcam"})
+    body = r.json()
+    assert body["predicted_class"] == "normal"
+    assert body["heatmap_features"] is None
+    assert body["explanations"]["gradcam"]["features"] is None
+    assert body["explanations"]["gradcam"]["overlay_base64"]  # the map itself is still shown
+    assert "Model attention map shown for transparency; no abnormality predicted." in body["nlp_explanation"]["primary_explanation"]
+    assert_no_region_or_activation(all_text(body))
+
+
+@pytest.mark.parametrize("method", ["gradcam", "none"])
+@pytest.mark.parametrize("cls", CLASSES)
+def test_summary_never_contradicts_the_feature_list(predicting, cls, method):
+    r = predicting(cls).post("/api/explain", data={"sample_class": "normal", "sample_filename": "10.png", "method": method})
+    body = r.json()
+    features = body["heatmap_features"]
+    assert_summary_matches_features(body["nlp_explanation"], features)
+    if method == "none" or cls == "normal":
+        assert features is None
+    else:
+        assert features == body["explanations"]["gradcam"]["features"]
+
+
+def test_overlay_has_the_size_of_the_upload(random_client):
+    r = random_client.post("/api/explain", files=upload(image_bytes("PNG", (310, 170))), data={"method": "gradcam"})
+    data = r.json()["explanations"]["gradcam"]["overlay_base64"].split(",", 1)[1]
+    assert Image.open(io.BytesIO(base64.b64decode(data))).size == (310, 170)
+
+
+@pytest.mark.parametrize("url", ENDPOINTS)
+def test_too_many_pixels_is_413(client, url):
+    buf = io.BytesIO()
+    Image.new("L", (5000, 4000)).save(buf, "PNG")  # 20 megapixels, but a small file
+    r = client.post(url, files=upload(buf.getvalue()))
+    assert r.status_code == 413
+    assert "megapixels" in r.json()["detail"]
 
 
 @pytest.mark.parametrize("name", ["scan.png", "स्कैन.png", "a" * 300 + ".png"])
