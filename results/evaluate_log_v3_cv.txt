@@ -1,0 +1,24 @@
+Fold 0: n=178 acc=69.66% macro-F1=0.6655 T=0.613 ECE 0.1065 -> 0.1506
+Fold 1: n=167 acc=94.01% macro-F1=0.9343 T=0.867 ECE 0.1224 -> 0.0920
+Fold 2: n=167 acc=86.83% macro-F1=0.8768 T=1.105 ECE 0.0518 -> 0.0724
+Fold 3: n=167 acc=84.43% macro-F1=0.8609 T=0.785 ECE 0.0962 -> 0.0632
+Fold 4: n=167 acc=74.25% macro-F1=0.7599 T=3.081 ECE 0.1035 -> 0.2770
+
+Mean ± std over 5 folds (846 images, each held out once):
+  accuracy          0.8184 ± 0.0982
+  macro_f1          0.8195 ± 0.1066
+  ece_uncalibrated  0.0961 ± 0.0265
+  ece_calibrated    0.1310 ± 0.0884
+  recall adenocarcinoma            0.9199 ± 0.0080
+  recall large.cell.carcinoma      0.7194 ± 0.3450
+  recall normal                    0.8945 ± 0.0864
+  recall squamous.cell.carcinoma   0.7603 ± 0.1827
+Aggregated confusion matrix (rows = true, cols = predicted):
+[[310  20   2   5]
+ [ 52 127   1   6]
+ [  2   2  59   3]
+ [ 50  10   2 195]]
+
+Saved /content/BlackboxMD/results/metrics_v3_cv.json
+Saved /content/BlackboxMD/results/predictions_v3_cv.csv
+Saved /content/BlackboxMD/docs/images/confusion_matrix_v3_cv.png

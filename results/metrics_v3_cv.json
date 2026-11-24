@@ -1,0 +1,346 @@
+{
+  "protocol": "grouped 5-fold cross-validation (StratifiedGroupKFold on group_id, seed 42)",
+  "folds_file": "data_splits/folds_v3.csv",
+  "folds_sha256": "b60c7e2c186364b50f5f8f8c083e4a9cf0df48a11e6be8edf9cc37cb6e4b0621",
+  "n_folds": 5,
+  "n_images": 846,
+  "class_names": [
+    "adenocarcinoma",
+    "large.cell.carcinoma",
+    "normal",
+    "squamous.cell.carcinoma"
+  ],
+  "std": "sample standard deviation across folds (ddof=1)",
+  "ece_bins": 15,
+  "summary": {
+    "accuracy": {
+      "mean": 0.8183677588642938,
+      "std": 0.09818365766170377
+    },
+    "macro_f1": {
+      "mean": 0.8194733880931462,
+      "std": 0.10659462095152884
+    },
+    "ece_uncalibrated": {
+      "mean": 0.09607563346177231,
+      "std": 0.02653202758719947
+    },
+    "ece_calibrated": {
+      "mean": 0.13104476367613993,
+      "std": 0.0883857410835801
+    },
+    "temperature": {
+      "mean": 1.289966380596161,
+      "std": 1.0166131141029173
+    },
+    "per_class_recall": {
+      "adenocarcinoma": {
+        "mean": 0.9198858647936788,
+        "std": 0.008040675629505821
+      },
+      "large.cell.carcinoma": {
+        "mean": 0.7193670659753263,
+        "std": 0.34497211151158963
+      },
+      "normal": {
+        "mean": 0.8945054945054945,
+        "std": 0.0863878857452024
+      },
+      "squamous.cell.carcinoma": {
+        "mean": 0.7602564102564102,
+        "std": 0.18274987146612504
+      }
+    }
+  },
+  "folds": [
+    {
+      "fold": 0,
+      "checkpoint": "densenet121_v3_fold0.pth",
+      "best_epoch": 10,
+      "val_accuracy": 0.9104477611940298,
+      "n_train": 534,
+      "n_val": 134,
+      "n_test": 178,
+      "accuracy": 0.6966292134831461,
+      "macro_f1": 0.6654504254532001,
+      "per_class_recall": {
+        "adenocarcinoma": 0.9253731343283582,
+        "large.cell.carcinoma": 0.14893617021276595,
+        "normal": 0.7692307692307693,
+        "squamous.cell.carcinoma": 0.8823529411764706
+      },
+      "per_class_support": {
+        "adenocarcinoma": 67,
+        "large.cell.carcinoma": 47,
+        "normal": 13,
+        "squamous.cell.carcinoma": 51
+      },
+      "ece_uncalibrated": 0.10650292926290061,
+      "temperature": 0.6132546663284302,
+      "ece_calibrated": 0.15063112488623415,
+      "confusion_matrix": [
+        [
+          62,
+          2,
+          1,
+          2
+        ],
+        [
+          35,
+          7,
+          0,
+          5
+        ],
+        [
+          0,
+          0,
+          10,
+          3
+        ],
+        [
+          6,
+          0,
+          0,
+          45
+        ]
+      ]
+    },
+    {
+      "fold": 1,
+      "checkpoint": "densenet121_v3_fold1.pth",
+      "best_epoch": 10,
+      "val_accuracy": 0.7417218543046358,
+      "n_train": 528,
+      "n_val": 151,
+      "n_test": 167,
+      "accuracy": 0.9401197604790419,
+      "macro_f1": 0.9342780026990554,
+      "per_class_recall": {
+        "adenocarcinoma": 0.9264705882352942,
+        "large.cell.carcinoma": 0.9714285714285714,
+        "normal": 0.9230769230769231,
+        "squamous.cell.carcinoma": 0.9411764705882353
+      },
+      "per_class_support": {
+        "adenocarcinoma": 68,
+        "large.cell.carcinoma": 35,
+        "normal": 13,
+        "squamous.cell.carcinoma": 51
+      },
+      "ece_uncalibrated": 0.1224072886084368,
+      "temperature": 0.8665795922279358,
+      "ece_calibrated": 0.09199274924700845,
+      "confusion_matrix": [
+        [
+          63,
+          5,
+          0,
+          0
+        ],
+        [
+          0,
+          34,
+          0,
+          1
+        ],
+        [
+          0,
+          1,
+          12,
+          0
+        ],
+        [
+          2,
+          0,
+          1,
+          48
+        ]
+      ]
+    },
+    {
+      "fold": 2,
+      "checkpoint": "densenet121_v3_fold2.pth",
+      "best_epoch": 4,
+      "val_accuracy": 0.7368421052631579,
+      "n_train": 527,
+      "n_val": 152,
+      "n_test": 167,
+      "accuracy": 0.8682634730538922,
+      "macro_f1": 0.8767604766323673,
+      "per_class_recall": {
+        "adenocarcinoma": 0.9253731343283582,
+        "large.cell.carcinoma": 0.8,
+        "normal": 0.8571428571428571,
+        "squamous.cell.carcinoma": 0.8431372549019608
+      },
+      "per_class_support": {
+        "adenocarcinoma": 67,
+        "large.cell.carcinoma": 35,
+        "normal": 14,
+        "squamous.cell.carcinoma": 51
+      },
+      "ece_uncalibrated": 0.05181701186888231,
+      "temperature": 1.1046218872070312,
+      "ece_calibrated": 0.07241198652518724,
+      "confusion_matrix": [
+        [
+          62,
+          4,
+          0,
+          1
+        ],
+        [
+          7,
+          28,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          12,
+          0
+        ],
+        [
+          8,
+          0,
+          0,
+          43
+        ]
+      ]
+    },
+    {
+      "fold": 3,
+      "checkpoint": "densenet121_v3_fold3.pth",
+      "best_epoch": 4,
+      "val_accuracy": 0.7697368421052632,
+      "n_train": 527,
+      "n_val": 152,
+      "n_test": 167,
+      "accuracy": 0.844311377245509,
+      "macro_f1": 0.8609436221008613,
+      "per_class_recall": {
+        "adenocarcinoma": 0.9104477611940298,
+        "large.cell.carcinoma": 1.0,
+        "normal": 1.0,
+        "squamous.cell.carcinoma": 0.6153846153846154
+      },
+      "per_class_support": {
+        "adenocarcinoma": 67,
+        "large.cell.carcinoma": 35,
+        "normal": 13,
+        "squamous.cell.carcinoma": 52
+      },
+      "ece_uncalibrated": 0.09616751335338206,
+      "temperature": 0.7845852375030518,
+      "ece_calibrated": 0.06320154095838172,
+      "confusion_matrix": [
+        [
+          61,
+          5,
+          1,
+          0
+        ],
+        [
+          0,
+          35,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          13,
+          0
+        ],
+        [
+          13,
+          7,
+          0,
+          32
+        ]
+      ]
+    },
+    {
+      "fold": 4,
+      "checkpoint": "densenet121_v3_fold4.pth",
+      "best_epoch": 9,
+      "val_accuracy": 0.5364238410596026,
+      "n_train": 528,
+      "n_val": 151,
+      "n_test": 167,
+      "accuracy": 0.7425149700598802,
+      "macro_f1": 0.7599344135802468,
+      "per_class_recall": {
+        "adenocarcinoma": 0.9117647058823529,
+        "large.cell.carcinoma": 0.6764705882352942,
+        "normal": 0.9230769230769231,
+        "squamous.cell.carcinoma": 0.5192307692307693
+      },
+      "per_class_support": {
+        "adenocarcinoma": 68,
+        "large.cell.carcinoma": 34,
+        "normal": 13,
+        "squamous.cell.carcinoma": 52
+      },
+      "ece_uncalibrated": 0.10348342421525966,
+      "temperature": 3.0807905197143555,
+      "ece_calibrated": 0.27698641676388813,
+      "confusion_matrix": [
+        [
+          62,
+          4,
+          0,
+          2
+        ],
+        [
+          10,
+          23,
+          1,
+          0
+        ],
+        [
+          1,
+          0,
+          12,
+          0
+        ],
+        [
+          21,
+          3,
+          1,
+          27
+        ]
+      ]
+    }
+  ],
+  "aggregated_confusion_matrix": [
+    [
+      310,
+      20,
+      2,
+      5
+    ],
+    [
+      52,
+      127,
+      1,
+      6
+    ],
+    [
+      2,
+      2,
+      59,
+      3
+    ],
+    [
+      50,
+      10,
+      2,
+      195
+    ]
+  ],
+  "confusion_matrix_axes": "rows = true class, columns = predicted class, order = class_names",
+  "caveat": "Groups approximate same-patient images; the dataset has no patient IDs, so some leakage between folds may remain.",
+  "produced_by": "python evaluate.py --cv 5"
+}
