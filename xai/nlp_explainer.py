@@ -20,6 +20,10 @@ CLASS_DISPLAY_NAMES = {
     "squamous.cell.carcinoma_left.hilum_T1_N2_M0_IIIa": "Squamous Cell Carcinoma (Left Hilum T1 N2 M0)"
 }
 
+DISCLAIMER = (
+    "This is not a diagnosis. It is output from an AI research prototype and needs clinician review."
+)
+
 def clean_class_name(raw_class: str) -> str:
     """Normalize raw class names from dataset or model checkpoints."""
     if raw_class in CLASS_DISPLAY_NAMES:
@@ -157,6 +161,9 @@ def generate_clinical_explanation(
             f"This finding should be reviewed by your physician for confirmation."
         )
 
+    # Shown wherever the impression is shown (UI and PDF)
+    clinical_impression = f"{clinical_impression} {DISCLAIMER}"
+
     # 4. Structured Key Findings List
     key_findings = [
         {"label": "Predicted Condition", "value": clean_diagnosis},
@@ -172,6 +179,7 @@ def generate_clinical_explanation(
         "clinical_impression": clinical_impression,
         "patient_summary": patient_summary,
         "recommended_action": recommended_action,
+        "disclaimer": DISCLAIMER,
         "key_findings": key_findings,
         "metadata": {
             "predicted_class": clean_diagnosis,
