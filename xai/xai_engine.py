@@ -39,6 +39,9 @@ transform = transforms.Compose([
 _cached_model = None
 _cached_classes = None
 
+class ModelUnavailableError(RuntimeError):
+    """No usable trained checkpoint, so the app must not produce predictions."""
+
 def load_model(force_reload=False):
     global _cached_model, _cached_classes
     if _cached_model is not None and not force_reload:
@@ -81,15 +84,11 @@ def load_model(force_reload=False):
             return model, class_names
         except Exception as e:
             print(f"[Warning] Could not load checkpoint from {MODEL_PATH}: {e}")
+            raise ModelUnavailableError(f"Could not load checkpoint {MODEL_PATH}") from e
 
-    # Fallback to pretrained DenseNet-121 if checkpoint not yet trained
-    model = models.densenet121(weights=models.DenseNet121_Weights.DEFAULT)
-    model.classifier = nn.Linear(model.classifier.in_features, len(DEFAULT_CLASSES))
-    model = model.to(device)
-    model.eval()
-    _cached_model = model
-    _cached_classes = DEFAULT_CLASSES
-    return model, DEFAULT_CLASSES
+    # An ImageNet model with an untrained classifier used to be served here; its "diagnoses" were random.
+    raise ModelUnavailableError(
+        f"Model weights not found at {MODEL_PATH}. Run: python scripts/download_weights.py")
 
 def preprocess_image(image_bytes_or_path):
     if isinstance(image_bytes_or_path, (str, os.PathLike)):

@@ -21,7 +21,8 @@ from xai.xai_engine import (
     run_shap,
     device,
     MODEL_PATH,
-    DEFAULT_CLASSES
+    DEFAULT_CLASSES,
+    ModelUnavailableError
 )
 from xai.feature_extractor import extract_heatmap_features
 from xai.nlp_explainer import generate_clinical_explanation, clean_class_name
@@ -61,6 +62,13 @@ def read_image(source):
         return preprocess_image(source)
     except (OSError, SyntaxError, ValueError, Image.DecompressionBombError):
         raise HTTPException(status_code=400, detail="The file is not a readable image")
+
+def require_model():
+    """load_model(), but missing or unreadable weights become a 503 (degraded mode)."""
+    try:
+        return load_model()
+    except ModelUnavailableError as e:
+        raise HTTPException(status_code=503, detail=str(e))
 
 def get_sample_root() -> Optional[Path]:
     """Return Data/test if the full dataset is present, otherwise the bundled samples/ dir."""
@@ -115,7 +123,8 @@ async def get_status():
     clean_classes = [clean_class_name(c) for c in classes]
 
     return {
-        "status": "online",
+        "status": "online" if model_loaded else "degraded",
+        "message": "ok" if model_loaded else "Model weights not available: predictions, explanations and reports return 503.",
         "device": str(device),
         "model": "DenseNet-121",
         "model_checkpoint_exists": model_exists,
@@ -179,7 +188,7 @@ async def handle_predict(
         else:
             raise HTTPException(status_code=400, detail="Must provide an uploaded image file or sample_class and sample_filename")
 
-        model, class_names = load_model()
+        model, class_names = require_model()
         predicted_index, confidence, probabilities = predict(model, image_tensor, class_names)
 
         # Convert original image to base64 for preview
@@ -241,7 +250,7 @@ async def handle_explain(
         else:
             raise HTTPException(status_code=400, detail="Must provide an image file or sample identifiers")
 
-        model, class_names = load_model()
+        model, class_names = require_model()
         predicted_index, confidence, probabilities = predict(model, image_tensor, class_names)
         raw_class = class_names[predicted_index]
         clean_class = clean_class_name(raw_class)
@@ -323,7 +332,7 @@ async def handle_generate_pdf_report(
         else:
             raise HTTPException(status_code=400, detail="Must provide an image file or sample identifiers")
 
-        model, class_names = load_model()
+        model, class_names = require_model()
         predicted_index, confidence, probabilities = predict(model, image_tensor, class_names)
         raw_class = class_names[predicted_index]
 
