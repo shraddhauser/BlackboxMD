@@ -1,4 +1,4 @@
-"""Build a leakage-free, hash-deduplicated train/val/test split.
+"""Build a hash-deduplicated train/val/test split.
 
 1. Hash every image under Data/ (MD5 of the file bytes).
 2. Group byte-identical files and keep one copy per hash.
@@ -9,7 +9,9 @@ Usage:
     python scripts/build_clean_split.py            # build the split (overwrites the CSV)
     python scripts/build_clean_split.py --verify   # check Data/ against the committed CSV
 
-The CSV is committed: it is the proof that no image appears in more than one split.
+The committed CSV shows that no byte-identical file appears in more than one split. It does not
+rule out near-duplicates (re-encoded copies) or different slices of the same patient: the dataset
+has no patient IDs, so this is an image-level split, not a patient-level one.
 """
 
 import argparse
