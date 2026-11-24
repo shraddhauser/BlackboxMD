@@ -16,7 +16,7 @@ export default function Header({ status }) {
         </div>
         <div className="brand-text">
           <h1>BLACKBOX <span className="accent-text">MD</span></h1>
-          <p className="tagline">Explainable Pulmonary Oncology Diagnostic System • DenseNet-121</p>
+          <p className="tagline">Explainable AI Research Prototype • DenseNet-121</p>
         </div>
       </div>
 

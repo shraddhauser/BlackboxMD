@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 
 export default function PredictionResults({
   predData,
@@ -10,7 +10,7 @@ export default function PredictionResults({
     return (
       <div className="panel glass-card">
         <div className="panel-header">
-          <h3>Model Diagnostic Results</h3>
+          <h3>Model Output</h3>
           <span className="source-tag">No input loaded</span>
         </div>
         <div style={{ textAlign: 'center', padding: '48px 20px', color: 'var(--text-muted)' }}>
@@ -19,7 +19,7 @@ export default function PredictionResults({
             <line x1="12" y1="8" x2="12" y2="12"/>
             <line x1="12" y1="16" x2="12.01" y2="16"/>
           </svg>
-          <p>Select or upload a chest CT scan to view DenseNet-121 predictions, spatial insights & XAI heatmaps</p>
+          <p>Select or upload a chest CT scan to view the model prediction and attention maps</p>
         </div>
       </div>
     );
@@ -30,23 +30,22 @@ export default function PredictionResults({
   const probs = predData.clean_probabilities || predData.probabilities || {};
   const sortedProbs = Object.entries(probs).sort((a, b) => b[1] - a[1]);
 
-  const feats = expData?.heatmap_features || {};
-  const nlp = expData?.nlp_explanation || {};
+  const nlp = expData?.nlp_explanation;
 
   return (
     <div className="panel glass-card">
       <div className="panel-header">
-        <h3>Model Diagnostic Results</h3>
+        <h3>Model Output</h3>
         <span className="source-tag">{predData.source || 'Scan Analyzed'}</span>
       </div>
 
-      {/* Top Diagnosis Callout (Flowchart Step 3) */}
+      {/* Prediction */}
       <div className="diagnosis-callout">
         <div>
-          <div className="callout-label">Predicted Diagnosis</div>
+          <div className="callout-label">Model Prediction</div>
           <div className="callout-value">{cleanClass}</div>
         </div>
-        <div className="confidence-pill">{confPct}% Confidence</div>
+        <div className="confidence-pill">{confPct}% model confidence</div>
       </div>
 
       {/* Probability Bars (Flowchart Step 3) */}
@@ -71,40 +70,33 @@ export default function PredictionResults({
         </div>
       </div>
 
-      {/* Heatmap Analysis & Key Insights (Flowchart Step 5) */}
-      <div className="insights-section">
-        <h4>Heatmap Analysis & Key Insights</h4>
-        <div className="insights-grid">
-          <div className="insight-card">
-            <span className="insight-label">Anatomical Location</span>
-            <strong className="insight-value">{feats.location || 'Lower Right Lung'}</strong>
+      {/* Everything below is text the API returned; nothing is filled in here. */}
+      {nlp && (
+        <div className="insights-section">
+          <h4>Model Output</h4>
+          <div className="insights-grid">
+            {nlp.feature_list.map((f) => (
+              <div className="insight-card" key={f.label}>
+                <span className="insight-label">{f.label}</span>
+                <strong className="insight-value">{f.value}</strong>
+              </div>
+            ))}
           </div>
-          <div className="insight-card">
-            <span className="insight-label">Activation Level</span>
-            <strong className="insight-value">{feats.activation_level || 'High'}</strong>
-          </div>
-          <div className="insight-card">
-            <span className="insight-label">Region Size</span>
-            <strong className="insight-value">{feats.region_size_str || `${feats.region_size_pct || 18.0}% of lung area`}</strong>
-          </div>
-          <div className="insight-card">
-            <span className="insight-label">Activation Intensity</span>
-            <strong className="insight-value">{feats.activation_intensity_str || `${feats.activation_intensity || 0.82} (${feats.activation_level || 'High'})`}</strong>
-          </div>
+          {nlp.location_note && <p className="subtext" style={{ marginTop: 10 }}>{nlp.location_note}</p>}
         </div>
-      </div>
+      )}
 
-      {/* Clinical NLP Explanation Module (Flowchart Step 6) */}
       <div className="nlp-explanation-card">
-        <h4>Natural Language Explanation (NLP Module)</h4>
+        <h4>Explanation</h4>
         <p className="nlp-primary-text">
-          {nlp.primary_explanation || `The model predicts ${cleanClass} with ${confPct}% confidence. The prediction was primarily influenced by a highly activated region in the ${feats.location || 'upper right portion of the lung'}, which occupies about ${feats.region_size_pct || 18}% of the lung area.`}
+          {nlp ? nlp.primary_explanation : 'No explanation available for this image.'}
         </p>
 
-        {nlp.clinical_impression && (
+        {nlp && (
           <div className="nlp-impression-box">
-            <span className="impression-tag">Clinical Impression</span>
-            <p>{nlp.clinical_impression}</p>
+            <span className="impression-tag">Model Output Summary</span>
+            <p>{nlp.model_summary}</p>
+            <p style={{ marginTop: 8 }}>{nlp.next_step}</p>
           </div>
         )}
       </div>
@@ -118,7 +110,7 @@ export default function PredictionResults({
             <line x1="12" y1="18" x2="12" y2="12"></line>
             <line x1="9" y1="15" x2="15" y2="15"></line>
           </svg>
-          {isDownloadingPdf ? 'Generating PDF Clinical Report...' : 'Download / Generate Report (PDF)'}
+          {isDownloadingPdf ? 'Generating PDF Report...' : 'Download / Generate Report (PDF)'}
         </button>
       </div>
     </div>

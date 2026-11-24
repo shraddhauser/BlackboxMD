@@ -72,6 +72,8 @@ export default function App() {
     }
 
     setIsAnalyzing(true);
+    setPredData(null);
+    setExpData(null);
     try {
       // 1. Predict
       const predFormData = new FormData();
@@ -167,7 +169,7 @@ export default function App() {
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
           </svg>
-          Live Diagnostics & XAI
+          Model & Attention Maps
         </button>
 
         <button
@@ -179,7 +181,7 @@ export default function App() {
             <line x1="12" y1="20" x2="12" y2="4"/>
             <line x1="6" y1="20" x2="6" y2="14"/>
           </svg>
-          Model Analytics & Metrics
+          About the Model
         </button>
 
         <button
@@ -245,14 +247,14 @@ export default function App() {
         <div className="modal-backdrop">
           <div className="modal-card">
             <div className="spinner"></div>
-            <h3>Computing Diagnosis & XAI Maps</h3>
-            <p>Running DenseNet-121 forward pass, Grad-CAM, spatial feature extraction & clinical NLP synthesis...</p>
+            <h3>Running the Model</h3>
+            <p>DenseNet-121 prediction, attention maps and template explanation...</p>
           </div>
         </div>
       )}
 
       <footer style={{ marginTop: 40, textAlign: 'center', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-        BLACKBOX MD — Comparative Explainable AI for Pulmonary Oncology • DenseNet-121 • PyTorch, FastAPI & React
+        BLACKBOX MD — Research prototype, not for clinical use • DenseNet-121 • PyTorch, FastAPI & React
       </footer>
     </div>
   );
