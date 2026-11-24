@@ -5,8 +5,9 @@ BlackboxMD is trained and evaluated on the Kaggle **Chest CT-Scan images Dataset
 | Field | Value |
 |---|---|
 | Source | Kaggle, "Chest CT-Scan images Dataset" |
-| URL | https://www.kaggle.com/datasets/mohamedhanyyy/chest-ctscan-images — TODO(confirm): Shraddha to confirm on the Kaggle page |
-| Licence | TODO(confirm): copy the licence shown on the Kaggle page |
+| URL | https://www.kaggle.com/datasets/mohamedhanyyy/chest-ctscan-images |
+| Licence | Open Data Commons Open Database License (ODbL) v1.0, https://opendatacommons.org/licenses/odbl/1-0/ |
+| Citation | Mohamed Hany, "Chest CT-Scan images Dataset", Kaggle, https://www.kaggle.com/datasets/mohamedhanyyy/chest-ctscan-images, accessed 25 Nov 2026. |
 | Classes (4) | adenocarcinoma, large cell carcinoma, squamous cell carcinoma, normal |
 | Files in the original download | 1,000 images (train 613, valid 72, test 315) |
 | Unique images (by MD5 of file bytes) | 847, so 153 files are byte-identical copies |
