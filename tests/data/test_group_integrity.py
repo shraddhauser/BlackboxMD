@@ -56,3 +56,12 @@ def test_each_md5_appears_once_and_two_label_image_is_excluded(folds):
     md5s = [r["md5"] for r in folds]
     assert len(md5s) == len(set(md5s))
     assert TWO_LABEL_MD5 not in md5s
+
+
+def test_v2_split_is_not_group_safe():
+    """Documents why v2's test accuracy is optimistic; the number is quoted in the README."""
+    group = {r["filepath"]: r["group_id"] for r in read("groups_v3.csv")}
+    split = read("split_v2.csv")
+    train_groups = {group[r["filepath"]] for r in split if r["split"] == "train"}
+    test = [r for r in split if r["split"] == "test"]
+    assert (sum(group[r["filepath"]] in train_groups for r in test), len(test)) == (98, 127)
