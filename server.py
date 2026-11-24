@@ -50,6 +50,8 @@ DATA_DIR = BASE_DIR / "Data"
 STATIC_DIR = BASE_DIR / "legacy_ui"
 RESULTS_DIR = BASE_DIR / "results"
 SAMPLES_DIR = BASE_DIR / "samples"  # 2 demo images per class, committed to the repo
+MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+ALLOWED_FORMATS = ("PNG", "JPEG")  # checked from the file content, not from its extension
 
 os.makedirs(STATIC_DIR, exist_ok=True)
 os.makedirs(RESULTS_DIR, exist_ok=True)
@@ -63,6 +65,18 @@ def read_image(source):
         return preprocess_image(source)
     except (OSError, SyntaxError, ValueError, Image.DecompressionBombError):
         raise HTTPException(status_code=400, detail="The file is not a readable image")
+
+async def read_upload(file: UploadFile) -> bytes:
+    """Contents of an uploaded PNG/JPEG of at most MAX_UPLOAD_BYTES; 413/415 otherwise."""
+    contents = await file.read(MAX_UPLOAD_BYTES + 1)
+    if len(contents) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail=f"The file is larger than {MAX_UPLOAD_BYTES // (1024 * 1024)} MB")
+    try:
+        with Image.open(io.BytesIO(contents), formats=ALLOWED_FORMATS) as image:
+            image.verify()
+    except (OSError, SyntaxError, ValueError, Image.DecompressionBombError):
+        raise HTTPException(status_code=415, detail="Only valid PNG or JPEG images are accepted")
+    return contents
 
 def report_filename(scan_ref) -> str:
     """ASCII-only PDF file name: HTTP headers cannot carry arbitrary unicode."""
@@ -182,7 +196,7 @@ async def handle_predict(
 ):
     try:
         if file is not None:
-            contents = await file.read()
+            contents = await read_upload(file)
             original_image, image_tensor = read_image(contents)
             source = f"Uploaded file: {file.filename}"
         elif sample_class and sample_filename:
@@ -244,7 +258,7 @@ async def handle_explain(
 
     try:
         if file is not None:
-            contents = await file.read()
+            contents = await read_upload(file)
             original_image, image_tensor = read_image(contents)
             source = f"Uploaded file: {file.filename}"
         elif sample_class and sample_filename:
@@ -326,7 +340,7 @@ async def handle_generate_pdf_report(
     """
     try:
         if file is not None:
-            contents = await file.read()
+            contents = await read_upload(file)
             original_image, image_tensor = read_image(contents)
             scan_ref = scan_id or f"CT-UPLOAD-{file.filename[:8]}"
         elif sample_class and sample_filename:

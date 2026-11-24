@@ -1,4 +1,7 @@
+import io
+
 import pytest
+from PIL import Image
 
 from ml_common import CANONICAL_CLASSES as CLASSES
 
@@ -7,6 +10,12 @@ ENDPOINTS = ["/api/predict", "/api/explain", "/api/report/pdf"]
 
 def upload(content, name="scan.png"):
     return {"file": (name, content, "image/png")}
+
+
+def image_bytes(fmt, size=(32, 32)):
+    buf = io.BytesIO()
+    Image.effect_noise(size, 60).convert("RGB").save(buf, fmt)
+    return buf.getvalue()
 
 
 def sample_form(path):
@@ -50,9 +59,40 @@ def test_sample_image(client):
 
 @pytest.mark.parametrize("url", ENDPOINTS)
 @pytest.mark.parametrize("kind", ["corrupted", "empty", "truncated"])
-def test_bad_image_is_400(client, url, kind, corrupted_bytes, tiny_png_bytes):
+def test_bad_image_is_415(client, url, kind, corrupted_bytes, tiny_png_bytes):
     content = {"corrupted": corrupted_bytes, "empty": b"", "truncated": tiny_png_bytes[:60]}[kind]
-    assert client.post(url, files=upload(content)).status_code == 400
+    assert client.post(url, files=upload(content)).status_code == 415
+
+
+@pytest.mark.parametrize("url", ENDPOINTS)
+def test_truncated_jpeg_is_400(client, url):
+    # verify() accepts it, decoding the pixels does not
+    assert client.post(url, files=upload(image_bytes("JPEG", (200, 200))[:700])).status_code == 400
+
+
+@pytest.mark.parametrize("url", ENDPOINTS)
+@pytest.mark.parametrize("fmt", ["GIF", "BMP", "WEBP"])
+def test_other_image_formats_are_415(client, url, fmt):
+    # named .png on purpose: the content decides, not the extension
+    assert client.post(url, files=upload(image_bytes(fmt))).status_code == 415
+
+
+@pytest.mark.parametrize("url", ENDPOINTS)
+def test_upload_size_limit(client, url, tiny_png_bytes):
+    limit = 5 * 1024 * 1024
+    too_big = tiny_png_bytes + b"0" * (limit + 1 - len(tiny_png_bytes))
+    r = client.post(url, files=upload(too_big))
+    assert r.status_code == 413
+    assert "5 MB" in r.json()["detail"]
+
+
+def test_upload_at_the_size_limit_is_accepted(random_client, tiny_png_bytes):
+    exact = tiny_png_bytes + b"0" * (5 * 1024 * 1024 - len(tiny_png_bytes))
+    assert random_client.post("/api/predict", files=upload(exact)).status_code == 200
+
+
+def test_jpeg_upload_is_accepted(random_client):
+    assert random_client.post("/api/predict", files=upload(image_bytes("JPEG"), "scan.jpg")).status_code == 200
 
 
 @pytest.mark.parametrize("url", ENDPOINTS)
