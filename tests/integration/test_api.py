@@ -8,6 +8,7 @@ from report_checks import (all_text, assert_no_anatomy, assert_no_region_or_acti
 
 import server
 from ml_common import CANONICAL_CLASSES as CLASSES
+from xai.nlp_explainer import NO_MAP_TEXT
 
 ENDPOINTS = ["/api/predict", "/api/explain", "/api/report/pdf"]
 
@@ -205,6 +206,7 @@ def test_summary_never_contradicts_the_feature_list(predicting, cls, method):
     body = r.json()
     features = body["heatmap_features"]
     assert_summary_matches_features(body["nlp_explanation"], features)
+    assert (body["nlp_explanation"]["attention_text"] == NO_MAP_TEXT) == (method == "none")
     if method == "none" or cls == "normal":
         assert features is None
     else:
