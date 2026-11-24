@@ -4,7 +4,7 @@ export default function XaiHeatmaps({ origImage, expData }) {
   const [opacity, setOpacity] = useState(0.45);
 
   const explanations = expData?.explanations || {};
-  const placeholder = '/static/placeholder.png';
+  const placeholder = '/assets/placeholder.png';
 
   const origSrc = origImage || expData?.original_image_base64 || placeholder;
   const gradcamSrc = explanations.gradcam?.overlay_base64 || placeholder;
@@ -15,8 +15,8 @@ export default function XaiHeatmaps({ origImage, expData }) {
     <div className="panel glass-card mt-4">
       <div className="panel-header flex-between">
         <div>
-          <h3>Comparative Explainable AI (XAI) Heatmaps</h3>
-          <p className="subtext">Side-by-side visualization of DenseNet-121 feature attribution maps</p>
+          <h3>Model Attention Maps</h3>
+          <p className="subtext">What influenced the model. Attention is not a finding.</p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <label style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Overlay Opacity:</label>
@@ -42,7 +42,7 @@ export default function XaiHeatmaps({ origImage, expData }) {
           <div className="img-wrapper">
             <img src={origSrc} alt="Original CT Scan" />
           </div>
-          <div className="card-meta">Raw input scan (256x256)</div>
+          <div className="card-meta">Input image</div>
         </div>
 
         {/* Card 2: Grad-CAM */}
