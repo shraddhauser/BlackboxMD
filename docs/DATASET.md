@@ -40,6 +40,20 @@ The original train/valid/test folders contain byte-identical files, and 46 of th
 images also appear in train or valid. That is why evaluation is being moved to a
 hash-deduplicated split (Phase 2 of the revamp).
 
+## Excluded image (two labels)
+
+One image is stored in the dataset under two different classes. The two files are byte-identical:
+
+| File | Label given by its folder |
+|---|---|
+| `Data/train/large.cell.carcinoma_left.hilum_T2_N2_M0_IIIa/l4.png` | large cell carcinoma |
+| `Data/train/squamous.cell.carcinoma_left.hilum_T1_N2_M0_IIIa/sq2.png` | squamous cell carcinoma |
+
+MD5: `acd405d5bb971e46887c9ebc14e2f48f`
+
+Nothing in the dataset says which label is correct, so the image is excluded instead of guessed. It is
+in none of `split_v2.csv`, `groups_v3.csv` and `folds_v3.csv`, which is why they hold 846 images, not 847.
+
 ## Demo samples
 
 `samples/` holds 2 test images per class (8 files, under 1 MB) so the app and its demo work
