@@ -27,7 +27,7 @@ def segment_lung_mask(image: Optional[Image.Image], target_size: Tuple[int, int]
         mask = (((x - w / 2) ** 2) / (0.38 * w) ** 2 + ((y - h / 2) ** 2) / (0.38 * h) ** 2) <= 1.0
         return mask, int(mask.sum())
 
-    resized = image.resize(target_size).convert("L")
+    resized = image.resize((w, h)).convert("L")  # PIL sizes are (width, height)
     arr = np.array(resized, dtype=np.float32)
 
     # 1. Torso field mask (elliptical inner rib cage boundary)
