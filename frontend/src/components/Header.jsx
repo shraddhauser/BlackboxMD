@@ -2,6 +2,9 @@ import React from 'react';
 
 export default function Header({ status }) {
   const isOnline = status?.status === 'online';
+  const statusText = isOnline ? 'DenseNet-121 Ready'
+    : status?.status === 'degraded' ? 'Model weights not available'
+    : 'Connecting to Backend...';
 
   return (
     <header className="navbar">
@@ -20,7 +23,7 @@ export default function Header({ status }) {
       <div className="header-status">
         <div className="status-badge">
           <span className={`pulse-dot ${isOnline ? 'green' : ''}`}></span>
-          <span>{isOnline ? 'DenseNet-121 Ready' : 'Connecting to Backend...'}</span>
+          <span>{statusText}</span>
         </div>
 
         <div className="device-badge">

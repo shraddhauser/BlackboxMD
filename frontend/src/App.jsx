@@ -7,6 +7,19 @@ import AnalyticsView from './components/AnalyticsView';
 import GalleryView from './components/GalleryView';
 import './index.css';
 
+// Same limits as server.py, which enforces them
+const MAX_UPLOAD_MB = 5;
+const UPLOAD_TYPES = ['image/png', 'image/jpeg'];
+
+async function errorMessage(res, fallback) {
+  try {
+    const { detail } = await res.json();
+    return typeof detail === 'string' ? detail : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export default function App() {
   const [activeTab, setActiveTab] = useState('diagnostic');
   const [status, setStatus] = useState(null);
@@ -16,8 +29,8 @@ export default function App() {
   const [previewUrl, setPreviewUrl] = useState(null);
 
   const [chkGradcam, setChkGradcam] = useState(true);
-  const [chkIg, setChkIg] = useState(true);
-  const [chkShap, setChkShap] = useState(true);
+  const [chkIg, setChkIg] = useState(false);
+  const [chkShap, setChkShap] = useState(false);
 
   const [predData, setPredData] = useState(null);
   const [expData, setExpData] = useState(null);
@@ -32,6 +45,14 @@ export default function App() {
   }, []);
 
   const handleFileSelect = (file) => {
+    if (!UPLOAD_TYPES.includes(file.type)) {
+      alert('Only PNG and JPEG images are accepted.');
+      return;
+    }
+    if (file.size > MAX_UPLOAD_MB * 1024 * 1024) {
+      alert(`The file is larger than ${MAX_UPLOAD_MB} MB.`);
+      return;
+    }
     setSelectedFile(file);
     setSelectedSample(null);
     const url = URL.createObjectURL(file);
@@ -62,7 +83,7 @@ export default function App() {
       }
 
       const pRes = await fetch('/api/predict', { method: 'POST', body: predFormData });
-      if (!pRes.ok) throw new Error('Prediction API call failed');
+      if (!pRes.ok) throw new Error(await errorMessage(pRes, 'Prediction API call failed'));
       const pData = await pRes.json();
       setPredData(pData);
 
@@ -113,7 +134,7 @@ export default function App() {
       formData.append('scan_id', `CT-${Date.now().toString().slice(-6)}`);
 
       const res = await fetch('/api/report/pdf', { method: 'POST', body: formData });
-      if (!res.ok) throw new Error('Failed to generate PDF report from server');
+      if (!res.ok) throw new Error(await errorMessage(res, 'Failed to generate PDF report from server'));
 
       const blob = await res.blob();
       const url = window.URL.createObjectURL(blob);
@@ -134,6 +155,7 @@ export default function App() {
 
   return (
     <div className="app-container">
+      <div className="research-banner" role="note">Research prototype — not for clinical use</div>
       <Header status={status} />
 
       {/* Navigation Tabs */}

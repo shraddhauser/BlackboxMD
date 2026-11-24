@@ -46,7 +46,7 @@ export default function ImageUploader({
         <input
           type="file"
           ref={fileInputRef}
-          accept="image/*"
+          accept="image/png,image/jpeg"
           className="file-hidden"
           onChange={(e) => {
             if (e.target.files && e.target.files[0]) {
@@ -61,7 +61,7 @@ export default function ImageUploader({
             <line x1="12" y1="3" x2="12" y2="15"/>
           </svg>
           <p>{selectedFile ? `Selected: ${selectedFile.name}` : 'Drag & drop chest CT scan image here'}</p>
-          <span className="subtext">or click to browse from your computer (256x256)</span>
+          <span className="subtext">or click to browse (PNG or JPG, up to 5 MB)</span>
         </div>
       </div>
 
@@ -109,7 +109,7 @@ export default function ImageUploader({
           />
           <div className="opt-info">
             <strong>Integrated Gradients</strong>
-            <span>Path Attributions</span>
+            <span>Path Attributions • may take ~30 s</span>
           </div>
         </label>
 
@@ -121,7 +121,7 @@ export default function ImageUploader({
           />
           <div className="opt-info">
             <strong>SHAP</strong>
-            <span>Shapley Values</span>
+            <span>Shapley Values • may take ~30 s</span>
           </div>
         </label>
       </div>

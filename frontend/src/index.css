@@ -52,6 +52,17 @@ body {
   flex-direction: column;
 }
 
+.research-banner {
+  padding: 10px 16px;
+  margin-bottom: 16px;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid var(--amber);
+  border-radius: var(--radius-sm);
+  color: var(--amber);
+  font-weight: 600;
+  text-align: center;
+}
+
 /* Header Navbar */
 .navbar {
   display: flex;
