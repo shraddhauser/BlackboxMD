@@ -208,7 +208,7 @@ def evaluate_cv(args) -> None:
         w.writerow(["fold", "split", "filepath", "label", "predicted"] + [f"logit_{n}" for n in names])
         w.writerows(prediction_rows)
     save_confusion_matrix(total_cm, names, Path(args.cv_cm_out),
-                          title="DenseNet-121 v3: grouped 5-fold CV, held-out folds combined")
+                          title="DenseNet-121 v3: grouped 5-fold CV\n(held-out folds combined)")
 
     print(f"\nMean ± std over {args.cv} folds ({metrics['n_images']} images, each held out once):")
     for key in ("accuracy", "macro_f1", "ece_uncalibrated", "ece_calibrated"):
