@@ -1,0 +1,79 @@
+{
+  "model": "densenet121_v2.pth",
+  "checkpoint_sha256": "68ff4b756801955eb2c7311f7f249002911d458f5f5301134ea7718e281da208",
+  "checkpoint_best_epoch": 11,
+  "split_file": "data_splits/split_v2.csv",
+  "split": "test",
+  "n_test": 127,
+  "class_names": [
+    "adenocarcinoma",
+    "large.cell.carcinoma",
+    "normal",
+    "squamous.cell.carcinoma"
+  ],
+  "accuracy": 0.9921259842519685,
+  "accuracy_95ci_bootstrap": [
+    0.9763779527559056,
+    1.0
+  ],
+  "bootstrap_resamples": 1000,
+  "macro_f1": 0.9856199905704857,
+  "per_class": {
+    "adenocarcinoma": {
+      "precision": 1.0,
+      "recall": 0.9803921568627451,
+      "f1": 0.9900990099009901,
+      "support": 51
+    },
+    "large.cell.carcinoma": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 28
+    },
+    "normal": {
+      "precision": 0.9090909090909091,
+      "recall": 1.0,
+      "f1": 0.9523809523809523,
+      "support": 10
+    },
+    "squamous.cell.carcinoma": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 38
+    }
+  },
+  "confusion_matrix": [
+    [
+      50,
+      0,
+      1,
+      0
+    ],
+    [
+      0,
+      28,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      10,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      38
+    ]
+  ],
+  "confusion_matrix_axes": "rows = true class, columns = predicted class, order = class_names",
+  "ece_bins": 15,
+  "ece_uncalibrated": 0.05887549951320559,
+  "temperature": 0.5156834721565247,
+  "ece_calibrated": 0.011537284832301145,
+  "produced_by": "python evaluate.py"
+}

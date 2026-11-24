@@ -1,0 +1,10 @@
+{
+  "temperature": 0.5156834721565247,
+  "checkpoint": "densenet121_v2.pth",
+  "fitted_on": "val split of data_splits/split_v2.csv",
+  "n_val": 127,
+  "val_nll_before": 0.11316926032304764,
+  "val_nll_after": 0.06690162420272827,
+  "method": "temperature scaling, LBFGS on log T, minimising NLL",
+  "produced_by": "python scripts/fit_temperature.py"
+}

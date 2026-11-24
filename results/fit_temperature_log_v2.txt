@@ -1,0 +1,4 @@
+Validation images: 127
+Fitted temperature T = 0.5157
+Val NLL: 0.1132 (T=1)  ->  0.0669 (T=0.5157)
+Saved models/calibration.json

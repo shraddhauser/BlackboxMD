@@ -1,0 +1,26 @@
+
+Test images: 127 (split_v2, held out)
+Test accuracy: 99.21%  (95% bootstrap CI 97.64–100.00%)
+Macro-F1: 0.9856
+ECE (T=1): 0.0589 | ECE (T=0.516): 0.0115
+
+Classification report:
+                         precision    recall  f1-score   support
+
+         adenocarcinoma     1.0000    0.9804    0.9901        51
+   large.cell.carcinoma     1.0000    1.0000    1.0000        28
+                 normal     0.9091    1.0000    0.9524        10
+squamous.cell.carcinoma     1.0000    1.0000    1.0000        38
+
+               accuracy                         0.9921       127
+              macro avg     0.9773    0.9951    0.9856       127
+           weighted avg     0.9928    0.9921    0.9923       127
+
+Confusion matrix (rows = true, cols = predicted):
+[[50  0  1  0]
+ [ 0 28  0  0]
+ [ 0  0 10  0]
+ [ 0  0  0 38]]
+
+Saved /content/BlackboxMD/results/metrics_v2.json
+Saved /content/BlackboxMD/docs/images/confusion_matrix_v2.png
