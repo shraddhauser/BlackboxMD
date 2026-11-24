@@ -3,6 +3,7 @@
 Usage:
     python scripts/download_weights.py            # download all known weights
     python scripts/download_weights.py --force    # re-download even if the file exists
+    python scripts/download_weights.py best_densenet121.pth    # only the named file(s)
 
 The weights are hosted as assets on the GitHub Release ``v1.0-weights`` of
 shraddhauser/BlackboxMD. They are not committed to git (models/*.pth is gitignored).
@@ -64,11 +65,17 @@ def download(filename: str, expected_sha: str, force: bool = False) -> bool:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("names", nargs="*", metavar="FILE", help=f"default: all of {', '.join(WEIGHTS)}")
     parser.add_argument("--force", action="store_true", help="re-download even if the file exists")
     args = parser.parse_args()
 
+    unknown = [n for n in args.names if n not in WEIGHTS]
+    if unknown:
+        parser.error(f"unknown weights: {', '.join(unknown)}")
+
     MODELS_DIR.mkdir(parents=True, exist_ok=True)
-    results = [download(name, sha, args.force) for name, sha in WEIGHTS.items()]
+    results = [download(name, sha, args.force) for name, sha in WEIGHTS.items()
+               if not args.names or name in args.names]
     return 0 if all(results) else 1
 
 
