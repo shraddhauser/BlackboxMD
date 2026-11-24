@@ -5,6 +5,7 @@ training, calibration and evaluation all build exactly the same network.
 """
 
 import csv
+import hashlib
 import os
 import random
 from pathlib import Path
@@ -18,6 +19,7 @@ from torchvision import models, transforms
 
 REPO_ROOT = Path(__file__).resolve().parent
 SPLIT_CSV = REPO_ROOT / "data_splits" / "split_v2.csv"
+FOLDS_CSV = REPO_ROOT / "data_splits" / "folds_v3.csv"  # grouped 5-fold CV, see scripts/build_cv_folds.py
 MODELS_DIR = REPO_ROOT / "models"
 RESULTS_DIR = REPO_ROOT / "results"
 
@@ -59,19 +61,45 @@ def get_device() -> torch.device:
     return torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 
-class SplitCSVDataset(Dataset):
-    """Images listed in split_v2.csv for one split ("train", "val" or "test")."""
+def cv_fold_columns(csv_path=FOLDS_CSV):
+    """Names of the fold columns in folds_v3.csv: ["fold_0", ..., "fold_4"]."""
+    with open(csv_path, newline="", encoding="utf-8") as f:
+        return [c for c in next(csv.reader(f)) if c.startswith("fold_")]
 
-    def __init__(self, split: str, csv_path=SPLIT_CSV, transform=None, root=REPO_ROOT):
+
+def check_cv_folds(n_folds: int) -> None:
+    available = len(cv_fold_columns())
+    if n_folds != available:
+        raise SystemExit(f"--cv {n_folds} requested, but {FOLDS_CSV.name} defines {available} folds")
+
+
+def fold_checkpoint_path(fold: int, models_dir=MODELS_DIR) -> Path:
+    return Path(models_dir) / f"densenet121_v3_fold{fold}.pth"
+
+
+def text_sha256(path) -> str:
+    """SHA256 of a text file, ignoring Windows/Unix line-ending differences."""
+    return hashlib.sha256(Path(path).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
+class SplitCSVDataset(Dataset):
+    """Images listed in a split CSV for one split ("train", "val" or "test").
+
+    Defaults to split_v2.csv. For cross-validation pass csv_path=FOLDS_CSV and split_column="fold_0" etc.
+    """
+
+    def __init__(self, split: str, csv_path=SPLIT_CSV, transform=None, root=REPO_ROOT, split_column="split"):
         if split not in {"train", "val", "test"}:
             raise ValueError(f"Unknown split: {split}")
         self.transform = transform
         self.samples = []
+        self.filepaths = []  # repo-relative, same order as samples
         with open(csv_path, newline="", encoding="utf-8") as f:
             for row in csv.DictReader(f):
-                if row["split"] == split:
+                if row[split_column] == split:
                     label = CANONICAL_CLASSES.index(row["label"])
                     self.samples.append((os.path.join(root, row["filepath"]), label))
+                    self.filepaths.append(row["filepath"])
         if not self.samples:
             raise RuntimeError(f"No rows for split '{split}' in {csv_path}")
 

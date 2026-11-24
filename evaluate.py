@@ -9,12 +9,20 @@ Writes:
 ECE is reported both for the raw softmax (T = 1) and, if models/calibration.json exists for this
 checkpoint, for the temperature fitted on the validation split by scripts/fit_temperature.py.
 
+With --cv 5, evaluates the five grouped cross-validation checkpoints from "python train.py --cv 5".
+For each fold the temperature is fitted on that fold's val split and the held-out fold is then scored:
+    results/metrics_v3_cv.json                per-fold metrics and mean ± std (sample std, ddof=1)
+    results/predictions_v3_cv.csv             logits behind those metrics (val and test, every fold)
+    docs/images/confusion_matrix_v3_cv.png    confusion matrix summed over the five held-out folds
+
 Usage:
     python evaluate.py
     python evaluate.py --checkpoint models/densenet121_v2.pth
+    python evaluate.py --cv 5
 """
 
 import argparse
+import csv
 import hashlib
 import json
 import os
@@ -27,15 +35,21 @@ from sklearn.metrics import accuracy_score, classification_report, confusion_mat
 from torch.utils.data import DataLoader
 
 from ml_common import (
+    CANONICAL_CLASSES,
+    FOLDS_CSV,
     MODELS_DIR,
     REPO_ROOT,
     RESULTS_DIR,
     SplitCSVDataset,
+    check_cv_folds,
     collect_logits,
     eval_transform,
+    fold_checkpoint_path,
     get_device,
     load_checkpoint,
+    text_sha256,
 )
+from scripts.fit_temperature import fit_temperature
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
@@ -75,14 +89,15 @@ def load_temperature(path: Path, checkpoint_name: str):
     return float(data["temperature"])
 
 
-def save_confusion_matrix(cm: np.ndarray, class_names, out_path: Path) -> None:
+def save_confusion_matrix(cm: np.ndarray, class_names, out_path: Path,
+                          title: str = "DenseNet-121 v2: test split confusion matrix") -> None:
     fig, ax = plt.subplots(figsize=(6, 5), dpi=150)
     im = ax.imshow(cm, cmap="Blues")
     ax.set_xticks(range(len(class_names)), class_names, rotation=30, ha="right")
     ax.set_yticks(range(len(class_names)), class_names)
     ax.set_xlabel("Predicted")
     ax.set_ylabel("True")
-    ax.set_title("DenseNet-121 v2: test split confusion matrix")
+    ax.set_title(title)
     for i in range(cm.shape[0]):
         for j in range(cm.shape[1]):
             ax.text(j, i, int(cm[i, j]), ha="center", va="center",
@@ -102,8 +117,117 @@ def sha256_of(path: Path) -> str:
     return h.hexdigest()
 
 
+def mean_std(values):
+    values = np.asarray(values, dtype=float)
+    return {"mean": float(values.mean()), "std": float(values.std(ddof=1))}
+
+
+def evaluate_cv(args) -> None:
+    """Score every grouped CV fold with its own checkpoint and its own val-fitted temperature."""
+    check_cv_folds(args.cv)
+    device = get_device()
+    names = list(CANONICAL_CLASSES)
+    label_ids = list(range(len(names)))
+    folds_sha = text_sha256(FOLDS_CSV)
+    total_cm = np.zeros((len(names), len(names)), dtype=int)
+    folds, prediction_rows = [], []
+
+    for k in range(args.cv):
+        path = fold_checkpoint_path(k, args.models_dir)
+        model, class_names, checkpoint = load_checkpoint(path, device)
+        if list(class_names) != names:
+            raise SystemExit(f"{path.name}: unexpected class order {class_names}")
+        if checkpoint.get("fold") != k or checkpoint.get("folds_sha256") != folds_sha:
+            raise SystemExit(f"{path.name} was not trained on fold {k} of the current {FOLDS_CSV.name}; retrain it")
+
+        data = {}
+        for split in ("val", "test"):
+            ds = SplitCSVDataset(split, csv_path=FOLDS_CSV, split_column=f"fold_{k}", transform=eval_transform)
+            loader = DataLoader(ds, batch_size=args.batch_size, shuffle=False, num_workers=args.num_workers)
+            data[split] = (*collect_logits(model, loader, device), ds)
+            for fp, logit, label in zip(ds.filepaths, data[split][0].tolist(), data[split][1].tolist()):
+                prediction_rows.append([k, split, fp, names[label], names[int(np.argmax(logit))], *logit])
+
+        val_logits, val_labels, val_ds = data["val"]
+        test_logits, test_labels, test_ds = data["test"]
+        temperature = fit_temperature(val_logits, val_labels)
+        labels = test_labels.numpy()
+        probs = torch.softmax(test_logits, dim=1).numpy()
+        preds = probs.argmax(axis=1)
+        report = classification_report(labels, preds, labels=label_ids, target_names=names,
+                                       output_dict=True, zero_division=0)
+        cm = confusion_matrix(labels, preds, labels=label_ids)
+        total_cm += cm
+        folds.append({
+            "fold": k,
+            "checkpoint": path.name,
+            "best_epoch": checkpoint.get("epoch"),
+            "val_accuracy": checkpoint.get("val_accuracy"),
+            "n_train": checkpoint.get("n_train"),
+            "n_val": len(val_ds),
+            "n_test": len(test_ds),
+            "accuracy": float(accuracy_score(labels, preds)),
+            "macro_f1": float(f1_score(labels, preds, labels=label_ids, average="macro", zero_division=0)),
+            "per_class_recall": {n: report[n]["recall"] for n in names},
+            "per_class_support": {n: int(report[n]["support"]) for n in names},
+            "ece_uncalibrated": expected_calibration_error(probs, labels),
+            "temperature": temperature,
+            "ece_calibrated": expected_calibration_error(
+                torch.softmax(test_logits / temperature, dim=1).numpy(), labels),
+            "confusion_matrix": cm.tolist(),
+        })
+        print(f"Fold {k}: n={len(test_ds)} acc={folds[-1]['accuracy']*100:.2f}% macro-F1={folds[-1]['macro_f1']:.4f} "
+              f"T={temperature:.3f} ECE {folds[-1]['ece_uncalibrated']:.4f} -> {folds[-1]['ece_calibrated']:.4f}")
+
+    summary = {key: mean_std([f[key] for f in folds])
+               for key in ("accuracy", "macro_f1", "ece_uncalibrated", "ece_calibrated", "temperature")}
+    summary["per_class_recall"] = {n: mean_std([f["per_class_recall"][n] for f in folds]) for n in names}
+
+    metrics = {
+        "protocol": "grouped 5-fold cross-validation (StratifiedGroupKFold on group_id, seed 42)",
+        "folds_file": "data_splits/folds_v3.csv",
+        "folds_sha256": folds_sha,
+        "n_folds": args.cv,
+        "n_images": int(total_cm.sum()),
+        "class_names": names,
+        "std": "sample standard deviation across folds (ddof=1)",
+        "ece_bins": ECE_BINS,
+        "summary": summary,
+        "folds": folds,
+        "aggregated_confusion_matrix": total_cm.tolist(),
+        "confusion_matrix_axes": "rows = true class, columns = predicted class, order = class_names",
+        "caveat": "Groups approximate same-patient images; the dataset has no patient IDs, "
+                  "so some leakage between folds may remain.",
+        "produced_by": f"python evaluate.py --cv {args.cv}",
+    }
+    out = Path(args.cv_out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(metrics, indent=2), encoding="utf-8")
+    with open(args.cv_predictions_out, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f, lineterminator="\n")
+        w.writerow(["fold", "split", "filepath", "label", "predicted"] + [f"logit_{n}" for n in names])
+        w.writerows(prediction_rows)
+    save_confusion_matrix(total_cm, names, Path(args.cv_cm_out),
+                          title="DenseNet-121 v3: grouped 5-fold CV, held-out folds combined")
+
+    print(f"\nMean ± std over {args.cv} folds ({metrics['n_images']} images, each held out once):")
+    for key in ("accuracy", "macro_f1", "ece_uncalibrated", "ece_calibrated"):
+        print(f"  {key:<18}{summary[key]['mean']:.4f} ± {summary[key]['std']:.4f}")
+    for n in names:
+        r = summary["per_class_recall"][n]
+        print(f"  recall {n:<26}{r['mean']:.4f} ± {r['std']:.4f}")
+    print("Aggregated confusion matrix (rows = true, cols = predicted):")
+    print(total_cm)
+    print(f"\nSaved {out}\nSaved {args.cv_predictions_out}\nSaved {args.cv_cm_out}")
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Evaluate the v2 checkpoint once on the test split")
+    parser = argparse.ArgumentParser(description="Evaluate on held-out data (v2 test split, or --cv 5)")
+    parser.add_argument("--cv", type=int, default=0, help="evaluate the grouped CV folds (5) instead of v2")
+    parser.add_argument("--models-dir", default=str(MODELS_DIR), help="--cv: folder with the fold checkpoints")
+    parser.add_argument("--cv-out", default=str(RESULTS_DIR / "metrics_v3_cv.json"))
+    parser.add_argument("--cv-predictions-out", default=str(RESULTS_DIR / "predictions_v3_cv.csv"))
+    parser.add_argument("--cv-cm-out", default=str(REPO_ROOT / "docs" / "images" / "confusion_matrix_v3_cv.png"))
     parser.add_argument("--checkpoint", default=str(MODELS_DIR / "densenet121_v2.pth"))
     parser.add_argument("--calibration", default=str(MODELS_DIR / "calibration.json"))
     parser.add_argument("--out", default=str(RESULTS_DIR / "metrics_v2.json"))
@@ -112,6 +236,9 @@ def main():
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--num-workers", type=int, default=0)
     args = parser.parse_args()
+    if args.cv:
+        evaluate_cv(args)
+        return
 
     device = get_device()
     checkpoint_path = Path(args.checkpoint)
