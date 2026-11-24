@@ -71,7 +71,7 @@ def test_normal_attention_wording():
 
 @pytest.mark.parametrize("cls", CLASSES)
 @pytest.mark.parametrize("sigma", [5, 25, 90])
-@pytest.mark.parametrize("cy, cx", [(40, 40), (40, 210), (210, 40), (210, 210), (128, 128)])
+@pytest.mark.parametrize("cy, cx", [(40, 40), (40, 210), (210, 40), (210, 210), (128, 128), (40, 128), (128, 210)])
 def test_summary_and_feature_list_agree(cls, cy, cx, sigma):
     features = features_at(cy, cx, sigma)
     out = generate_clinical_explanation(cls, 0.734, features, {c: 0.25 for c in CLASSES})

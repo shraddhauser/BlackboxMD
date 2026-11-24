@@ -21,6 +21,7 @@ from xml.sax.saxutils import escape
 from PIL import Image
 
 from xai.nlp_explainer import DISCLAIMER, LOCATION_NOTE, attention_text, is_normal
+from reportlab.graphics.shapes import Drawing, Rect
 from reportlab.lib.pagesizes import letter
 from reportlab.lib import colors
 from reportlab.lib.units import inch
@@ -63,6 +64,13 @@ def _pil_to_reportlab_image(pil_img: Image.Image, width=2.4*inch, height=2.4*inc
     pil_img.save(buf, format="PNG")
     buf.seek(0)
     return RLImage(buf, width=width, height=height)
+
+def _probability_bar(p: float, width: float = 216, height: float = 8) -> Drawing:
+    """Horizontal bar, filled in proportion to p."""
+    bar = Drawing(width, height)
+    bar.add(Rect(0, 0, width, height, fillColor=colors.HexColor("#e2e8f0"), strokeColor=None))
+    bar.add(Rect(0, 0, width * max(0.0, min(1.0, p)), height, fillColor=colors.HexColor("#0284c7"), strokeColor=None))
+    return bar
 
 def generate_pdf_report(
     original_image: Union[Image.Image, str, bytes],
@@ -185,10 +193,12 @@ def generate_pdf_report(
         status_border = colors.HexColor("#ef4444")
         status_text_color = "#b91c1c"
 
+    # the 16 pt value needs more leading than the body styles have
+    box_style = ParagraphStyle("PredictionBox", parent=body_style, leading=20)
     diag_box_data = [
         [
-            Paragraph(f"<font size='9' color='#64748b'>MODEL PREDICTION</font><br/><b><font size='16' color='{status_text_color}'>{pred_class.upper()}</font></b>", body_style),
-            Paragraph(f"<font size='9' color='#64748b'>MODEL CONFIDENCE</font><br/><b><font size='16' color='#0284c7'>{conf_pct:.1f}%</font></b><br/><font size='8' color='#64748b'>DenseNet-121 Softmax</font>", subtitle_style)
+            Paragraph(f"<font size='9' color='#64748b'>MODEL PREDICTION</font><br/><b><font size='16' color='{status_text_color}'>{pred_class.upper()}</font></b>", box_style),
+            Paragraph(f"<font size='9' color='#64748b'>MODEL CONFIDENCE</font><br/><b><font size='16' color='#0284c7'>{conf_pct:.1f}%</font></b><br/><font size='8' color='#64748b'>DenseNet-121 Softmax</font>", box_style)
         ]
     ]
     diag_box = Table(diag_box_data, colWidths=[360, 180])
@@ -288,17 +298,15 @@ def generate_pdf_report(
     # 6. Multi-Class Probability Distribution Table
     probs = prediction_data.get("probabilities", {})
     if probs:
-        story.append(Paragraph("<b>4. Multi-Class Probability Breakdown</b>", section_heading))
-        prob_headers = [Paragraph("<b>Class Name</b>", bold_body), Paragraph("<b>Probability</b>", bold_body), Paragraph("<b>Confidence Bar</b>", bold_body)]
+        prob_heading = Paragraph("<b>4. Class Probabilities</b>", section_heading)
+        prob_headers = [Paragraph("<b>Class Name</b>", bold_body), Paragraph("<b>Probability</b>", bold_body), Paragraph("<b>Bar</b>", bold_body)]
         prob_rows = [prob_headers]
         for cls_name, p in sorted(probs.items(), key=lambda x: x[1], reverse=True):
-            bar_len = int(p * 20)
-            bar_repr = "█" * bar_len + "░" * (20 - bar_len)
             clean_name = cls_name.replace(".", " ").replace("_", " ").title()
             prob_rows.append([
                 Paragraph(clean_name, body_style),
                 Paragraph(f"<b>{p * 100:.2f}%</b>", body_style),
-                Paragraph(f"<font color='#0284c7'>{bar_repr}</font>", body_style)
+                _probability_bar(p)
             ])
         prob_table = Table(prob_rows, colWidths=[200, 110, 230])
         prob_table.setStyle(TableStyle([
@@ -307,7 +315,7 @@ def generate_pdf_report(
             ("PADDING", (0, 0), (-1, -1), 4),
             ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f8fafc")]),
         ]))
-        story.append(prob_table)
+        story.append(KeepTogether([prob_heading, prob_table]))
         story.append(Spacer(1, 14))
 
     # 7. Medical Disclaimer & Footer

@@ -56,7 +56,7 @@ def segment_lung_mask(image: Optional[Image.Image], target_size: Tuple[int, int]
 
 def describe_image_location(cy: float, cx: float, h: int = IMAGE_SIZE, w: int = IMAGE_SIZE) -> Dict[str, str]:
     """
-    Describe a point in image coordinates ("image top-left quadrant", "image center").
+    Describe a point in image coordinates ("image top-left quadrant", "image top", "image center").
 
     "Left" and "top" mean the left and top of the image as displayed. A single 2D slice without
     orientation metadata cannot tell which patient side, lobe or level that is.
@@ -64,16 +64,16 @@ def describe_image_location(cy: float, cx: float, h: int = IMAGE_SIZE, w: int = 
     norm_x = cx / w  # 0.0 = image left, 1.0 = image right
     norm_y = cy / h  # 0.0 = image top, 1.0 = image bottom
 
-    if 0.40 <= norm_x <= 0.60 and 0.40 <= norm_y <= 0.60:
-        quadrant = "center"
-        location = "image center"
+    # Within 10% of a middle line, that axis is not called either side
+    vertical = "top" if norm_y < 0.40 else "bottom" if norm_y > 0.60 else ""
+    horizontal = "left" if norm_x < 0.40 else "right" if norm_x > 0.60 else ""
+    if vertical and horizontal:
+        location = f"image {vertical}-{horizontal} quadrant"
     else:
-        quadrant = f"{'top' if norm_y < 0.5 else 'bottom'}-{'left' if norm_x < 0.5 else 'right'}"
-        location = f"image {quadrant} quadrant"
+        location = f"image {vertical or horizontal or 'center'}"
 
     return {
         "location": location,
-        "quadrant": quadrant,
         "normalized_coords": f"x={norm_x:.2f}, y={norm_y:.2f}"
     }
 
@@ -103,7 +103,7 @@ def calculate_activation_concentration(mask: np.ndarray, cy: float, cx: float) -
 def extract_heatmap_features(heatmap: np.ndarray, threshold_ratio: float = 0.40) -> Optional[Dict[str, Any]]:
     """
     Describes where model attention lies on a 2D heatmap (H, W), in image coordinates:
-    - location / quadrant of the attention centre
+    - location of the attention centre
     - attention area: share of the image at or above threshold_ratio of the map's peak
     - concentration of the attended pixels
     - centre and bounding box, in heatmap pixels
@@ -138,7 +138,6 @@ def extract_heatmap_features(heatmap: np.ndarray, threshold_ratio: float = 0.40)
 
     return {
         "location": place["location"],
-        "quadrant": place["quadrant"],
         "attention_area_pct": area_pct,
         "attention_area_str": f"{area_pct:.1f}% of the image",
         "concentration": concentration,

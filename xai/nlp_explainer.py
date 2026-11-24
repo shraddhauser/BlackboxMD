@@ -60,7 +60,7 @@ def attention_text(predicted_class: str, features: Optional[Dict[str, Any]], map
         return NORMAL_ATTENTION_TEXT
     if not features:
         return EMPTY_MAP_TEXT
-    return (f"Model attention is centred in the {features['location']} and covers "
+    return (f"The centre of model attention lies in the {features['location']}. Attention covers "
             f"{features['attention_area_str']} ({features['concentration'].lower()}).")
 
 

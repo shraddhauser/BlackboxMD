@@ -10,7 +10,7 @@ ANATOMY = re.compile(
     r"(left|right) lung|anterior|posterior|findings? (consistent|of))\b", re.I)
 REGION = re.compile(r"\b(region|quadrant|left|right|top|bottom|center|centred|upper|lower|location|area|spread)\b", re.I)
 ACTIVATION = re.compile(r"\b(high|activat\w*|intensity)\b", re.I)
-QUADRANT = re.compile(r"image (?:(?:top|bottom)-(?:left|right) quadrant|center)")
+QUADRANT = re.compile(r"image (?:(?:top|bottom)-(?:left|right) quadrant|center|(?:top|bottom|left|right)\b(?!-))")
 
 
 def strings(value):

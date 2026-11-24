@@ -21,20 +21,26 @@ def blob(cy, cx, sigma=15):
 ])
 def test_hot_spot_location(cy, cx, quadrant):
     features = extract_heatmap_features(blob(cy, cx))
-    assert features["quadrant"] == quadrant
     assert features["location"] == f"image {quadrant} quadrant"
     assert features["center_of_mass"]["y"] == pytest.approx(cy, abs=2)
     assert features["center_of_mass"]["x"] == pytest.approx(cx, abs=2)
     assert_no_anatomy(all_text(features))
 
 
-def test_center_location():
-    assert extract_heatmap_features(blob(128, 128))["location"] == "image center"
+@pytest.mark.parametrize("cy, cx, location", [
+    (128, 128, "image center"),
+    (50, 135, "image top"),
+    (200, 120, "image bottom"),
+    (135, 50, "image left"),
+    (120, 200, "image right"),
+])
+def test_near_a_middle_line_no_side_is_claimed(cy, cx, location):
+    assert extract_heatmap_features(blob(cy, cx))["location"] == location
 
 
 @pytest.mark.parametrize("cy, cx, h, w, quadrant", [(10, 290, 100, 300, "top-right"), (90, 10, 100, 300, "bottom-left")])
 def test_location_uses_relative_position(cy, cx, h, w, quadrant):
-    assert describe_image_location(cy, cx, h, w)["quadrant"] == quadrant
+    assert describe_image_location(cy, cx, h, w)["location"] == f"image {quadrant} quadrant"
 
 
 def test_attention_outside_the_lungs_is_reported_where_it_is():
