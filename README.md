@@ -127,6 +127,8 @@ Dataset characteristics used in the current implementation:
 | Dataset source      | Kaggle Chest CT-Scan Images   |
 | Classification type | Multi-class                   |
 
+Contains information from [Chest CT-Scan images Dataset](https://www.kaggle.com/datasets/mohamedhanyyy/chest-ctscan-images), which is made available here under the [Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/1-0/).
+
 ### Classes
 
 The current model predicts:
@@ -673,6 +675,14 @@ Developed as a student research and engineering project focused on:
 * Medical Imaging
 * NLP
 * Clinical Decision Support
+
+---
+
+# License
+
+* **Code:** MIT.
+* **Dataset-derived files** (`data_splits/`, `samples/`): [Open Database License (ODbL) v1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+  See [data_splits/LICENSE.md](data_splits/LICENSE.md) and [samples/README.md](samples/README.md).
 
 ---
 
