@@ -1,3 +1,16 @@
+---
+title: BlackboxMD
+emoji: 🫁
+colorFrom: blue
+colorTo: indigo
+sdk: docker
+app_port: 7860
+pinned: false
+short_description: Lung CT classification demo, research prototype
+---
+
+<!-- TODO(Shraddha): add the Hugging Face Space badge here once the Space is live -->
+
 # BLACKBOX MD
 
 ### Explainable AI Clinical Decision Support System
