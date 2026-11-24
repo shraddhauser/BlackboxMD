@@ -1,5 +1,20 @@
-from fastapi.testclient import TestClient
-from server import app
+"""Smoke run of predict -> explain -> PDF report for one sample per class, through the real API.
+
+A script, not a test: it needs the model weights (scripts/download_weights.py) and prints what it got.
+It checks that every step answers, not that the predictions are correct.
+
+Usage:
+    python scripts/smoke_e2e.py
+"""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from server import app  # noqa: E402
 
 client = TestClient(app)
 
@@ -38,5 +53,5 @@ for cls_name, filename in test_cases:
     print(f"    [PDF Report] Status 200 OK | Size: {len(pdf_res.content)} bytes")
 
 print("\n" + "=" * 64)
-print("[OK] ALL 4 PULMONARY CATEGORIES VALIDATED WITH 100% SUCCESS!")
+print("[OK] All 4 classes went through predict, explain and report")
 print("=" * 64)
