@@ -5,7 +5,7 @@ Usage:
     python scripts/download_weights.py --force    # re-download even if the file exists
     python scripts/download_weights.py best_densenet121.pth    # only the named file(s)
 
-The weights are hosted as assets on the GitHub Release ``v1.0-weights`` of
+The weights are hosted as assets on the GitHub Releases ``v1.0-weights`` and ``v2.0-weights`` of
 shraddhauser/BlackboxMD. They are not committed to git (models/*.pth is gitignored).
 """
 
@@ -17,12 +17,12 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MODELS_DIR = REPO_ROOT / "models"
-RELEASE_URL = "https://github.com/shraddhauser/BlackboxMD/releases/download/v1.0-weights"
+RELEASES_URL = "https://github.com/shraddhauser/BlackboxMD/releases/download"
 
-# filename -> expected SHA256 of the file
+# filename -> (release tag, expected SHA256 of the file)
 WEIGHTS = {
-    "best_densenet121.pth": "84425ed082ec0ec174e38a286376feb81609b7a4d247e62e7a7a0da0704f1250",
-    "densenet121_v2.pth": "68ff4b756801955eb2c7311f7f249002911d458f5f5301134ea7718e281da208",
+    "best_densenet121.pth": ("v1.0-weights", "84425ed082ec0ec174e38a286376feb81609b7a4d247e62e7a7a0da0704f1250"),
+    "densenet121_v2.pth": ("v2.0-weights", "68ff4b756801955eb2c7311f7f249002911d458f5f5301134ea7718e281da208"),
 }
 
 
@@ -34,7 +34,7 @@ def sha256_of(path: Path) -> str:
     return h.hexdigest()
 
 
-def download(filename: str, expected_sha: str, force: bool = False) -> bool:
+def download(filename: str, tag: str, expected_sha: str, force: bool = False) -> bool:
     target = MODELS_DIR / filename
     if target.exists() and not force:
         if sha256_of(target) == expected_sha:
@@ -42,7 +42,7 @@ def download(filename: str, expected_sha: str, force: bool = False) -> bool:
             return True
         print(f"[!] {filename} exists but its SHA256 does not match; re-downloading")
 
-    url = f"{RELEASE_URL}/{filename}"
+    url = f"{RELEASES_URL}/{tag}/{filename}"
     tmp = target.with_suffix(target.suffix + ".part")
     print(f"[..] downloading {url}")
     try:
@@ -74,7 +74,7 @@ def main() -> int:
         parser.error(f"unknown weights: {', '.join(unknown)}")
 
     MODELS_DIR.mkdir(parents=True, exist_ok=True)
-    results = [download(name, sha, args.force) for name, sha in WEIGHTS.items()
+    results = [download(name, tag, sha, args.force) for name, (tag, sha) in WEIGHTS.items()
                if not args.names or name in args.names]
     return 0 if all(results) else 1
 

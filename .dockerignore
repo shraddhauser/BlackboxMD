@@ -16,5 +16,4 @@ tests
 notebooks
 docs
 data_splits
-results/*
-!results/metrics_v3_cv.json
+results
