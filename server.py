@@ -1,5 +1,6 @@
 import os
 import io
+import re
 import json
 import base64
 from pathlib import Path
@@ -62,6 +63,11 @@ def read_image(source):
         return preprocess_image(source)
     except (OSError, SyntaxError, ValueError, Image.DecompressionBombError):
         raise HTTPException(status_code=400, detail="The file is not a readable image")
+
+def report_filename(scan_ref) -> str:
+    """ASCII-only PDF file name: HTTP headers cannot carry arbitrary unicode."""
+    safe = re.sub(r"[^A-Za-z0-9._-]+", "_", str(scan_ref))
+    return f"BlackBoxMD_Report_{safe}.pdf"
 
 def require_model():
     """load_model(), but missing or unreadable weights become a 503 (degraded mode)."""
@@ -311,8 +317,8 @@ async def handle_generate_pdf_report(
     file: Optional[UploadFile] = File(None),
     sample_class: Optional[str] = Form(None),
     sample_filename: Optional[str] = Form(None),
-    scan_id: Optional[str] = Form(None),
-    patient_id: Optional[str] = Form(None)
+    scan_id: Optional[str] = Form(None, max_length=100),
+    patient_id: Optional[str] = Form(None, max_length=100)
 ):
     """
     Step 7 Report Generator:
@@ -366,7 +372,7 @@ async def handle_generate_pdf_report(
             patient_id=patient_id or "ANONYMIZED-STUDY"
         )
 
-        filename = f"BlackBoxMD_Report_{scan_ref}.pdf"
+        filename = report_filename(scan_ref)
         return Response(
             content=pdf_bytes,
             media_type="application/pdf",
@@ -405,7 +411,7 @@ async def handle_export_custom_pdf(payload: Dict[str, Any] = Body(...)):
             patient_id=patient_id
         )
 
-        filename = f"BlackBoxMD_Report_{scan_id}.pdf"
+        filename = report_filename(scan_id)
         return Response(
             content=pdf_bytes,
             media_type="application/pdf",

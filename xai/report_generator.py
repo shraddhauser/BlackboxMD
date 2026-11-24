@@ -16,6 +16,7 @@ import os
 import base64
 from datetime import datetime
 from typing import Dict, Any, Optional, Union
+from xml.sax.saxutils import escape
 from PIL import Image
 
 from reportlab.lib.pagesizes import letter
@@ -146,6 +147,8 @@ def generate_pdf_report(
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     scan_ref = scan_id or f"CT-{datetime.now().strftime('%Y%m%d-%H%M')}"
     pat_ref = patient_id or "ANONYMIZED-STUDY"
+    # Paragraph() parses XML-like markup, so user-supplied text must be escaped
+    scan_ref, pat_ref = escape(str(scan_ref)), escape(str(pat_ref))
 
     header_table_data = [
         [
