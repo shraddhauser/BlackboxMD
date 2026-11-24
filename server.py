@@ -52,6 +52,9 @@ SAMPLES_DIR = BASE_DIR / "samples"  # 2 demo images per class, committed to the 
 os.makedirs(STATIC_DIR, exist_ok=True)
 os.makedirs(RESULTS_DIR, exist_ok=True)
 
+# "none" is sent by the UI when no XAI method is ticked; "ig" is short for integrated_gradients.
+EXPLAIN_METHODS = ("gradcam", "integrated_gradients", "ig", "shap", "all", "none")
+
 def read_image(source):
     """preprocess_image(), but bad image data becomes a 400 instead of a 500."""
     try:
@@ -220,6 +223,10 @@ async def handle_explain(
     Runs visual XAI (Grad-CAM, IG, SHAP), extracts quantitative spatial features
     (Step 5), and generates clinical NLP narrative (Step 6).
     """
+    method_list = [m.strip().lower() for m in method.split(",")]
+    if any(m not in EXPLAIN_METHODS for m in method_list):
+        raise HTTPException(status_code=400, detail=f"Unknown method. Allowed: {', '.join(EXPLAIN_METHODS)}")
+
     try:
         if file is not None:
             contents = await file.read()
@@ -241,8 +248,6 @@ async def handle_explain(
 
         explanations = {}
         primary_features = None
-
-        method_list = [m.strip().lower() for m in method.split(",")]
 
         if "gradcam" in method_list or "all" in method_list:
             gcam_res = run_gradcam(model, image_tensor, predicted_index, original_image)
