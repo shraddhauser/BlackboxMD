@@ -21,7 +21,7 @@ RELEASE_URL = "https://github.com/shraddhauser/BlackboxMD/releases/download/v1.0
 # filename -> expected SHA256 of the file
 WEIGHTS = {
     "best_densenet121.pth": "84425ed082ec0ec174e38a286376feb81609b7a4d247e62e7a7a0da0704f1250",
-    # The Phase 2 checkpoint (densenet121_v2.pth) is added here once it has been trained and uploaded.
+    "densenet121_v2.pth": "68ff4b756801955eb2c7311f7f249002911d458f5f5301134ea7718e281da208",
 }
 
 
