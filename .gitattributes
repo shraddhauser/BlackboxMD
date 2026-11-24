@@ -1,0 +1,3 @@
+# Never convert line endings inside these
+*.pdf binary
+*.png binary
