@@ -9,6 +9,17 @@ python -m pytest -m requires_weights    # needs a checkpoint in models/
 Expected: `307 passed, 13 deselected` for the fast suite and `13 passed, 307 deselected` with weights. The 13 are
 skipped if no checkpoint is found. Most fast tests use an untrained DenseNet-121 and the images in `samples/`.
 
+## Lint and CI
+
+```bash
+pip install ruff==0.17.6
+ruff check .                     # rules in ruff.toml
+cd frontend && npm ci && npm run lint && npm run build
+```
+
+`.github/workflows/ci.yml` runs the same checks and the fast suite on every push and pull request
+(Ubuntu, Python 3.11, Node 20). It uses no weights and no dataset.
+
 ## Test files
 
 | File | Tests | What it covers | Why it matters |
