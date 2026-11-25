@@ -6,8 +6,8 @@ python -m pytest                        # fast suite: no weights, GPU, internet 
 python -m pytest -m requires_weights    # needs a checkpoint in models/
 ```
 
-Expected: `307 passed, 13 deselected` for the fast suite and `13 passed, 307 deselected` with weights. The 13 are
-skipped if no checkpoint is found. Most fast tests use an untrained DenseNet-121 and the images in `samples/`.
+Expected: `423 passed, 13 deselected` for the fast suite and `13 passed, 423 deselected` with weights. The 13 are
+skipped if no checkpoint is found. On Windows one symlink test is skipped unless the account may create symlinks. Most fast tests use an untrained DenseNet-121 and the images in `samples/`.
 
 ## Lint and CI
 
@@ -30,6 +30,7 @@ cd frontend && npm ci && npm run lint && npm run build
 | `tests/unit/test_nlp_explainer.py` | 111 | Template text: no anatomy, no region for Normal, summary and feature list agree | Prevents invented or contradictory text |
 | `tests/unit/test_report.py` | 9 | PDF is built, odd IDs, proportional bars, location note, Normal report | Same rules for the PDF |
 | `tests/integration/test_api.py` | 84 (+13 with weights) | Endpoints, response fields, 4xx errors, upload limits, degraded mode | Bad input must give 4xx, not 500, and no weights must give no prediction |
+| `tests/integration/test_security.py` | 116 | Path traversal, paths and markup in the PDF export, error messages, CORS | Client input must not reach files on the server |
 | `tests/data/test_split_integrity.py` | 8 | No hash in two splits of `split_v2.csv`, all labels present, ratios | Detects leaked identical files |
 | `tests/data/test_group_integrity.py` | 25 | No group crosses train/val/test in any fold; each image tested once | Detects near-duplicate leakage |
 
@@ -37,7 +38,7 @@ cd frontend && npm ci && npm run lint && npm run build
 
 ## Coverage
 
-Fast suite, measured on Windows with Python 3.11 and no tests that need weights:
+Fast suite, measured on Windows with Python 3.11, without weights:
 
 ```bash
 python -m pytest --cov=server --cov=xai --cov=ml_common
@@ -47,14 +48,14 @@ python -m pytest --cov=server --cov=xai --cov=ml_common
 |---|---:|
 | `xai/nlp_explainer.py` | 98% |
 | `xai/feature_extractor.py` | 96% |
-| `xai/report_generator.py` | 96% |
-| `server.py` | 76% |
+| `xai/report_generator.py` | 100% |
+| `server.py` | 86% |
 | `ml_common.py` | 46% |
-| `xai/xai_engine.py` | 43% |
+| `xai/xai_engine.py` | 44% |
 | `xai/gradcam.py`, `integrated_gradients.py`, `shap_explainer.py`, `xai_common.py` | 0% |
-| **Total** | **59%** |
+| **Total** | **63%** |
 
-With the weight tests included the total is 61%.
+With the weight tests included the total is 65%.
 
 ## Not tested
 

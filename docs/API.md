@@ -41,7 +41,7 @@ Errors shared by these three endpoints (`{"detail": "..."}`):
 | 413 | More than 16 megapixels | `The image has more than 16 megapixels` |
 | 415 | Not a PNG or JPEG | `Only valid PNG or JPEG images are accepted` |
 | 422 | Field of the wrong type or too long | FastAPI validation list |
-| 500 | Unexpected error | Error text |
+| 500 | Unexpected error | `Internal server error` (details are in the server log) |
 | 503 | No usable model weights (degraded mode) | e.g. `Model weights not found at models/densenet121_v2.pth. Run: python scripts/download_weights.py` |
 
 ## GET /api/status
@@ -85,7 +85,7 @@ Up to 12 file names per class, from `Data/test/` if the dataset is present, othe
 
 ## GET /api/sample-image/{class_name}/{filename}
 
-The image file (`image/png`). 404 `Sample image not found` if there is none.
+The image file (`image/png`). 404 `Sample image not found` for any name that is not an image in a known class folder.
 
 ## POST /api/predict
 
@@ -219,13 +219,14 @@ the model.** The web UI does not use this endpoint.
 
 | Key | Meaning |
 |---|---|
-| `original_image_base64`, `gradcam_image_base64` | Data URIs. An unreadable image does not cause an error. |
+| `original_image_base64`, `gradcam_image_base64` | Base64 data URIs of a PNG or JPEG, at most 16 megapixels. Paths and URLs are refused. |
 | `prediction_data` | `predicted_class`, `confidence`, `probabilities` |
 | `features` | As `heatmap_features` above |
 | `nlp_data` | As `nlp_explanation` above |
 | `scan_id`, `patient_id` | Text, default `CT-STUDY-CUSTOM` and `ANONYMIZED-STUDY` |
 
-All keys are optional. 422 if the body is not a JSON object, 500 if a value cannot be rendered.
+All keys are optional. Text is printed as plain text. Errors: 400 `Images must be base64 data URIs` or
+`The report data is not valid`, 413 and 415 as for uploads, 422 if the body is not a JSON object.
 
 ## GET /api/metrics
 
@@ -240,8 +241,11 @@ The committed results are in `results/metrics_v3_cv.json` and `results/metrics_v
 
 ## Known limits
 
-* CORS allows every origin.
-* Any other exception returns 500 with the raw error text.
-* Sample names are not checked against a list of allowed names. Do not expose the server to the internet.
+No authentication, no rate limit, and no size limit on the JSON body of the custom PDF export.
+See [SECURITY.md](../SECURITY.md).
 
-<!-- TODO: these three are Phase 7 items of the revamp; update this section when they are fixed. -->
+## Settings
+
+| Environment variable | Default | Meaning |
+|---|---|---|
+| `ALLOWED_ORIGINS` | localhost and 127.0.0.1 on ports 3000, 7860 and 8000 | Comma-separated origins that may call the API from a browser on another site |

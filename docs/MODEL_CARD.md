@@ -86,6 +86,7 @@ The v2 checkpoint itself has no leakage-free test result. The cross-validation d
 * **Unknown label quality.** The labels come from Kaggle folder names; no pathology report is available. One image has two labels.
 * **2D slices.** The model sees one slice, not the CT volume, and no clinical information.
 * **Class balance.** 66 normal images against 780 cancer images, 337 of them adenocarcinoma.
+* **Marks on images.** Some images contain drawn lines or printed text, including several normal ones (pairs 21, 22, 24, 25 and 30 in `docs/images/near_dup_examples.png`). The model may have learned such marks.
 * **Main error.** 52 of 186 large cell and 50 of 257 squamous images are predicted as adenocarcinoma.
 * **Unstable results.** Accuracy ranges from 69.7% to 94.0% between folds. All 47 large cell images of fold 0 are in one group, and 7 of them were classified correctly.
 * **Confidence is not reliable.** T = 0.516 was fitted on a validation split that shares near-duplicates with the training data. It pushes probabilities towards 100%. In cross-validation, temperature scaling made the mean ECE worse. A displayed 99% does not mean 99% correct.

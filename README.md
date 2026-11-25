@@ -26,7 +26,9 @@ grouped 5-fold cross-validation the method reaches **81.8% ± 9.8% accuracy** on
 <!-- TODO(Shraddha): docs/images/demo.gif (at most 20 s and 8 MB): upload, result, explanation, PDF. Live demo link once the Space is public. -->
 
 A demo GIF and a hosted demo are planned. Until then, run it locally: see [Quick start](#quick-start).
-Example report: [results/clinical_report_000114.pdf](results/clinical_report_000114.pdf).
+Example reports (model outputs for two dataset images, no patient data):
+[clinical_report_000114.pdf](results/clinical_report_000114.pdf) and
+[test_sample_report.pdf](results/test_sample_report.pdf).
 
 ## The problem
 
@@ -177,8 +179,8 @@ pip install -r requirements-dev.txt --extra-index-url https://download.pytorch.o
 python -m pytest
 ```
 
-Expected: `307 passed, 13 deselected`. No weights, GPU, internet or dataset is needed. The suite covers preprocessing,
-prediction, Grad-CAM, report text, the PDF, the API and the data splits. Coverage and gaps:
+Expected: `423 passed, 13 deselected` (on Windows one symlink test may be skipped). No weights, GPU, internet or dataset is needed. The suite covers preprocessing,
+prediction, Grad-CAM, report text, the PDF, the API, its security checks and the data splits. Coverage and gaps:
 [docs/TESTING.md](docs/TESTING.md).
 
 ## Project structure
@@ -197,6 +199,7 @@ prediction, Grad-CAM, report text, the PDF, the API and the data splits. Coverag
 ├── results/             metrics, logs and example PDFs
 ├── notebooks/           Colab notebook for training and evaluation
 ├── tests/               unit, integration and data tests
+├── .github/             CI workflow and templates
 └── docs/                documentation and images
 ```
 
@@ -215,9 +218,9 @@ Reasons and alternatives: [docs/DECISIONS.md](docs/DECISIONS.md).
 * Locations are image coordinates only; no anatomical side or lobe can be derived.
 * Attention maps have not been compared with expert annotations.
 * The confidence shown is not calibrated reliably.
-* Known API limits are listed in [docs/API.md](docs/API.md#known-limits). Run it locally only.
+* No authentication or rate limit; see [SECURITY.md](SECURITY.md).
 
-(planned) Security fixes, CI, hosted demo, evaluation on a second dataset.
+(planned) Hosted demo, demo GIF, evaluation on a second dataset.
 
 ## Credits
 
