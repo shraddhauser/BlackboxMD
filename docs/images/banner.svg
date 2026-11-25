@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img" aria-label="BlackboxMD: explainable AI research prototype for chest CT classification">
+  <rect width="1280" height="320" fill="#0D1117"/>
+  <rect x="96" y="92" width="8" height="136" fill="#22D3EE"/>
+  <text x="136" y="168" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="92" font-weight="700" fill="#FFFFFF">Blackbox<tspan fill="#22D3EE">MD</tspan></text>
+  <text x="138" y="222" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="30" fill="#9DA7B3">Explainable AI research prototype for chest CT classification</text>
+  <g fill="none" stroke="#22D3EE" stroke-width="3">
+    <circle cx="1080" cy="160" r="84" opacity="0.25"/>
+    <circle cx="1080" cy="160" r="56" opacity="0.5"/>
+    <circle cx="1080" cy="160" r="28"/>
+  </g>
+  <circle cx="1080" cy="160" r="9" fill="#22D3EE"/>
+</svg>
