@@ -13,7 +13,6 @@ Only values passed in are printed. Missing values are left out, never filled wit
 """
 
 import io
-import os
 import base64
 from datetime import datetime
 from typing import Dict, Any, Optional, Union
@@ -38,18 +37,12 @@ from reportlab.platypus import (
 )
 
 def _image_to_pil(img_input: Union[Image.Image, str, bytes]) -> Image.Image:
-    """Helper to convert path, base64 data URI, or bytes into a PIL Image."""
+    """Helper to convert a base64 data URI or bytes into a PIL Image. Paths are not opened: the text may come from a client."""
     if isinstance(img_input, Image.Image):
         return img_input
-    if isinstance(img_input, (str, os.PathLike)):
-        str_val = str(img_input)
-        if str_val.startswith("data:image"):
-            # Base64 data URI
-            header, encoded = str_val.split(",", 1)
-            data = base64.b64decode(encoded)
-            return Image.open(io.BytesIO(data)).convert("RGB")
-        elif os.path.exists(str_val):
-            return Image.open(str_val).convert("RGB")
+    if isinstance(img_input, str) and img_input.startswith("data:image"):
+        data = base64.b64decode(img_input.split(",", 1)[1])
+        return Image.open(io.BytesIO(data)).convert("RGB")
     elif isinstance(img_input, bytes):
         return Image.open(io.BytesIO(img_input)).convert("RGB")
 
@@ -159,7 +152,7 @@ def generate_pdf_report(
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     scan_ref = scan_id or f"CT-{datetime.now().strftime('%Y%m%d-%H%M')}"
     pat_ref = patient_id or "ANONYMIZED-STUDY"
-    # Paragraph() parses XML-like markup, so user-supplied text must be escaped
+    # Paragraph() parses XML-like markup (<img> would even read files), so every variable text must be escaped
     scan_ref, pat_ref = escape(str(scan_ref)), escape(str(pat_ref))
 
     header_table_data = [
@@ -197,7 +190,7 @@ def generate_pdf_report(
     box_style = ParagraphStyle("PredictionBox", parent=body_style, leading=20)
     diag_box_data = [
         [
-            Paragraph(f"<font size='9' color='#64748b'>MODEL PREDICTION</font><br/><b><font size='16' color='{status_text_color}'>{pred_class.upper()}</font></b>", box_style),
+            Paragraph(f"<font size='9' color='#64748b'>MODEL PREDICTION</font><br/><b><font size='16' color='{status_text_color}'>{escape(pred_class.upper())}</font></b>", box_style),
             Paragraph(f"<font size='9' color='#64748b'>MODEL CONFIDENCE</font><br/><b><font size='16' color='#0284c7'>{conf_pct:.1f}%</font></b><br/><font size='8' color='#64748b'>DenseNet-121 Softmax</font>", box_style)
         ]
     ]
@@ -246,7 +239,7 @@ def generate_pdf_report(
     if not features:
         # the map itself is always in Figure 1B
         text = nlp_data.get("attention_text") or attention_text(pred_class, None, map_shown=True)
-        story.append(Paragraph(text, body_style))
+        story.append(Paragraph(escape(text), body_style))
     else:
         rows = [("Location", "location"), ("Area", "attention_area_str"), ("Spread", "concentration")]
         insights_data = [[Paragraph("<b>Model attention</b>", bold_body), Paragraph("<b>Value</b>", bold_body)]]
@@ -271,9 +264,9 @@ def generate_pdf_report(
     # 5. Template explanation
     story.append(Paragraph("<b>3. Explanation (fixed templates)</b>", section_heading))
 
-    primary_narrative = nlp_data.get("primary_explanation", "")
-    model_summary = nlp_data.get("model_summary", "")
-    next_step = nlp_data.get("next_step", "")
+    primary_narrative = escape(nlp_data.get("primary_explanation", ""))
+    model_summary = escape(nlp_data.get("model_summary", ""))
+    next_step = escape(nlp_data.get("next_step", ""))
 
     nlp_box_data = [
         [Paragraph("<b>Model Output:</b>", bold_body)],
@@ -304,7 +297,7 @@ def generate_pdf_report(
         for cls_name, p in sorted(probs.items(), key=lambda x: x[1], reverse=True):
             clean_name = cls_name.replace(".", " ").replace("_", " ").title()
             prob_rows.append([
-                Paragraph(clean_name, body_style),
+                Paragraph(escape(clean_name), body_style),
                 Paragraph(f"<b>{p * 100:.2f}%</b>", body_style),
                 _probability_bar(p)
             ])

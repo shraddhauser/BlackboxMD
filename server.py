@@ -52,6 +52,7 @@ ALLOWED_FORMATS = ("PNG", "JPEG")  # checked from the file content, not from its
 os.makedirs(RESULTS_DIR, exist_ok=True)
 
 # "none" is sent by the UI when no XAI method is ticked; "ig" is short for integrated_gradients.
+SAMPLE_SUFFIXES = (".png", ".jpg", ".jpeg")
 EXPLAIN_METHODS = ("gradcam", "integrated_gradients", "ig", "shap", "all", "none")
 
 def read_image(source):
@@ -61,11 +62,8 @@ def read_image(source):
     except (OSError, SyntaxError, ValueError, Image.DecompressionBombError):
         raise HTTPException(status_code=400, detail="The file is not a readable image")
 
-async def read_upload(file: UploadFile) -> bytes:
-    """Contents of an uploaded PNG/JPEG of at most MAX_UPLOAD_BYTES; 413/415 otherwise."""
-    contents = await file.read(MAX_UPLOAD_BYTES + 1)
-    if len(contents) > MAX_UPLOAD_BYTES:
-        raise HTTPException(status_code=413, detail=f"The file is larger than {MAX_UPLOAD_BYTES // (1024 * 1024)} MB")
+def check_image(contents: bytes) -> None:
+    """413/415 unless this is a PNG or JPEG of at most MAX_PIXELS."""
     try:
         with Image.open(io.BytesIO(contents), formats=ALLOWED_FORMATS) as image:
             pixels = image.width * image.height
@@ -74,6 +72,24 @@ async def read_upload(file: UploadFile) -> bytes:
         raise HTTPException(status_code=415, detail="Only valid PNG or JPEG images are accepted")
     if pixels > MAX_PIXELS:
         raise HTTPException(status_code=413, detail=f"The image has more than {MAX_PIXELS // 1_000_000} megapixels")
+
+async def read_upload(file: UploadFile) -> bytes:
+    """Contents of an uploaded PNG/JPEG of at most MAX_UPLOAD_BYTES; 413/415 otherwise."""
+    contents = await file.read(MAX_UPLOAD_BYTES + 1)
+    if len(contents) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail=f"The file is larger than {MAX_UPLOAD_BYTES // (1024 * 1024)} MB")
+    check_image(contents)
+    return contents
+
+def read_data_uri(value) -> bytes:
+    """Bytes of a base64 PNG/JPEG data URI sent by a client; 4xx otherwise. File paths are never opened."""
+    if not isinstance(value, str) or not value.startswith("data:image/"):
+        raise HTTPException(status_code=400, detail="Images must be base64 data URIs")
+    try:
+        contents = base64.b64decode(value.partition(",")[2], validate=True)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Images must be base64 data URIs")
+    check_image(contents)
     return contents
 
 def report_filename(scan_ref) -> str:
@@ -98,20 +114,23 @@ def get_sample_root() -> Optional[Path]:
     return None
 
 def find_sample_image_path(sample_class: str, sample_filename: str) -> Optional[Path]:
-    test_dir = get_sample_root()
-    if test_dir is None:
+    """Path of a demo image, or None. Both names come from the client, so nothing outside the class folder is returned."""
+    root = get_sample_root()
+    if root is None:
         return None
-    direct = test_dir / sample_class / sample_filename
-    if direct.exists():
-        return direct
-    
-    for folder in test_dir.iterdir():
-        if folder.is_dir():
-            if folder.name == sample_class or folder.name.startswith(sample_class) or sample_class.startswith(folder.name):
-                candidate = folder / sample_filename
-                if candidate.exists():
-                    return candidate
-    return None
+    if sample_class not in {f.name for f in root.iterdir() if f.is_dir()}:
+        return None
+    if any(part in sample_filename for part in ("/", "\\", "..")):
+        return None
+    if not sample_filename.lower().endswith(SAMPLE_SUFFIXES):
+        return None
+    try:
+        folder = (root / sample_class).resolve()
+        path = (folder / sample_filename).resolve()
+        # also stops symlinks and Windows drive or device names
+        return path if path.parent == folder and path.is_file() else None
+    except (OSError, ValueError):  # e.g. a NUL byte or a name that is too long
+        return None
 
 FRONTEND_DIST = BASE_DIR / "frontend" / "dist"
 if (FRONTEND_DIST / "assets").exists():
@@ -409,8 +428,12 @@ async def handle_export_custom_pdf(payload: Dict[str, Any] = Body(...)):
     and instantly renders a downloadable PDF without recomputing.
     """
     try:
-        original_image = payload.get("original_image_base64", "")
-        gradcam_image = payload.get("gradcam_image_base64", original_image)
+        original_image = payload.get("original_image_base64") or ""
+        gradcam_image = payload.get("gradcam_image_base64") or original_image
+        if original_image:
+            original_image = read_data_uri(original_image)
+        if gradcam_image and not isinstance(gradcam_image, bytes):
+            gradcam_image = read_data_uri(gradcam_image)
         prediction_data = payload.get("prediction_data", {})
         features = payload.get("features", {})
         nlp_data = payload.get("nlp_data", {})
