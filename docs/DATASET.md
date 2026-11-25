@@ -38,8 +38,9 @@ so the long TNM-stage suffixes on the train/valid folders are fine.
 ## Duplicates
 
 The original train/valid/test folders contain byte-identical files, and 46 of the 315 test
-images also appear in train or valid. That is why evaluation is being moved to a
-hash-deduplicated split (Phase 2 of the revamp).
+images also appear in train or valid. The splits in `data_splits/` are therefore built from
+unique images, and the cross-validation folds also keep near-duplicates together. See ADR-004
+in [DECISIONS.md](DECISIONS.md).
 
 ## Excluded image (two labels)
 
