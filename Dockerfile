@@ -18,8 +18,9 @@ ENV PYTHONUNBUFFERED=1 \
     MPLCONFIGDIR=/tmp/matplotlib \
     NUMBA_CACHE_DIR=/tmp/numba
 
-RUN pip install --no-cache-dir torch torchvision --index-url https://download.pytorch.org/whl/cpu
 COPY requirements.txt ./
+RUN pip install --no-cache-dir $(grep -E '^(torch|torchvision)==' requirements.txt) \
+        --index-url https://download.pytorch.org/whl/cpu
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Checkpoint to serve (see scripts/download_weights.py). models/calibration.json holds its temperature.

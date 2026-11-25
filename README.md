@@ -149,8 +149,7 @@ git clone https://github.com/shraddhauser/BlackboxMD.git
 cd BlackboxMD
 python -m venv .venv
 .venv\Scripts\Activate.ps1
-pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
-pip install -r requirements.txt
+pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
 python scripts/download_weights.py densenet121_v2.pth
 python server.py
 ```
@@ -162,8 +161,7 @@ git clone https://github.com/shraddhauser/BlackboxMD.git
 cd BlackboxMD
 python3 -m venv .venv
 source .venv/bin/activate
-pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu   # on macOS: pip install torch torchvision
-pip install -r requirements.txt
+pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
 python scripts/download_weights.py densenet121_v2.pth
 python server.py
 ```
@@ -175,7 +173,7 @@ To train or evaluate, download the dataset first: [scripts/download_data.md](scr
 ## Running tests
 
 ```bash
-pip install pytest httpx
+pip install -r requirements-dev.txt --extra-index-url https://download.pytorch.org/whl/cpu
 python -m pytest
 ```
 

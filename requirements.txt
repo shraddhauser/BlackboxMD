@@ -1,13 +1,14 @@
-torch
-torchvision
-numpy
-pillow
-matplotlib
-scikit-learn
-captum
-shap
-fastapi
-uvicorn
-python-multipart
-scipy
-reportlab
+# CPU-only torch: pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.14.1
+torchvision==0.29.1
+numpy==2.4.4
+pillow==12.3.0
+matplotlib==3.11.2
+scikit-learn==1.8.0
+captum==0.9.0
+shap==0.51.0
+fastapi==0.135.3
+uvicorn==0.42.0
+python-multipart==0.0.26
+scipy==1.17.1
+reportlab==5.0.1

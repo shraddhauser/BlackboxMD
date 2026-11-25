@@ -21,11 +21,11 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
-          cache-dependency-path: requirements.txt
+          cache-dependency-path: requirements*.txt
       - name: Install (CPU only)
         run: |
-          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
-          pip install -r requirements.txt pytest httpx ruff==0.17.6
+          pip install $(grep -E '^(torch|torchvision)==' requirements.txt) --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements-dev.txt
       - name: Lint
         run: ruff check .
       - name: Test (fast suite, no weights or dataset)

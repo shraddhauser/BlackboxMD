@@ -1,7 +1,7 @@
 # Testing
 
 ```bash
-pip install pytest httpx
+pip install -r requirements-dev.txt --extra-index-url https://download.pytorch.org/whl/cpu
 python -m pytest                        # fast suite: no weights, GPU, internet or dataset needed
 python -m pytest -m requires_weights    # needs a checkpoint in models/
 ```
@@ -12,7 +12,6 @@ skipped if no checkpoint is found. Most fast tests use an untrained DenseNet-121
 ## Lint and CI
 
 ```bash
-pip install ruff==0.17.6
 ruff check .                     # rules in ruff.toml
 cd frontend && npm ci && npm run lint && npm run build
 ```
@@ -41,7 +40,6 @@ cd frontend && npm ci && npm run lint && npm run build
 Fast suite, measured on Windows with Python 3.11 and no tests that need weights:
 
 ```bash
-pip install pytest-cov
 python -m pytest --cov=server --cov=xai --cov=ml_common
 ```
 
