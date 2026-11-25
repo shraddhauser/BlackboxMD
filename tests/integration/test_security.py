@@ -1,4 +1,4 @@
-"""Client input must not reach files outside the demo image folders."""
+"""Client input must not reach files on the server, and errors must not reveal internals."""
 
 import base64
 import io
@@ -123,3 +123,72 @@ def test_markup_in_text_is_printed_not_interpreted(client, payload):
 
 def test_report_generator_does_not_open_paths():
     assert report_generator._image_to_pil(str(OUTSIDE_IMAGE)).size == (256, 256)  # the blank placeholder
+
+
+# --- error messages and CORS -----------------------------------------------------------------
+
+SECRET = "C:/private/path/secret.txt"
+
+
+def fail(*args, **kwargs):
+    raise RuntimeError(SECRET)
+
+
+@pytest.mark.parametrize("url", ENDPOINTS)
+def test_internal_errors_are_logged_not_returned(random_client, monkeypatch, caplog, url):
+    monkeypatch.setattr(server, "predict", fail)
+    r = random_client.post(url, data={"sample_class": "normal", "sample_filename": "10.png"})
+    assert r.status_code == 500
+    assert r.json() == {"detail": "Internal server error"}
+    assert SECRET in caplog.text
+
+
+def test_export_internal_error(client, monkeypatch, caplog):
+    monkeypatch.setattr(server, "generate_pdf_report", fail)
+    r = client.post(EXPORT, json={})
+    assert r.status_code == 500
+    assert r.json() == {"detail": "Internal server error"}
+    assert SECRET in caplog.text
+
+
+@pytest.mark.parametrize("payload", [
+    {"prediction_data": "text"},
+    {"prediction_data": {"confidence": "high"}},
+    {"prediction_data": {"probabilities": ["a"]}},
+    {"nlp_data": {"metadata": None}},
+    {"nlp_data": {"next_step": 5}},
+    {"features": ["a"]},
+])
+def test_unusable_export_payload_is_400(client, payload):
+    r = client.post(EXPORT, json=payload)
+    assert r.status_code == 400
+    assert r.json() == {"detail": "The report data is not valid"}
+
+
+@pytest.mark.parametrize("origin, allowed", [
+    ("http://localhost:3000", True),
+    ("http://127.0.0.1:8000", True),
+    ("https://evil.example", False),
+    ("http://localhost:3000.evil.example", False),
+    ("null", False),
+])
+def test_cors(client, origin, allowed):
+    header = client.get("/api/status", headers={"Origin": origin}).headers.get("access-control-allow-origin")
+    assert header == (origin if allowed else None)
+
+
+@pytest.mark.parametrize("value, expected", [
+    ("https://a.example", ["https://a.example"]),
+    (" https://a.example/ , https://b.example,", ["https://a.example", "https://b.example"]),
+    ("", server.DEFAULT_ORIGINS.split(",")),
+    (None, server.DEFAULT_ORIGINS.split(",")),
+])
+def test_allowed_origins_setting(monkeypatch, value, expected):
+    monkeypatch.delenv("ALLOWED_ORIGINS", raising=False)
+    if value is not None:
+        monkeypatch.setenv("ALLOWED_ORIGINS", value)
+    assert server.allowed_origins() == expected
+
+
+def test_no_wildcard_origin():
+    assert "*" not in server.allowed_origins()

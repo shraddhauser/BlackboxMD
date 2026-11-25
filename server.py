@@ -2,6 +2,7 @@ import os
 import io
 import re
 import base64
+import logging
 from pathlib import Path
 from typing import Optional, Dict, Any
 
@@ -27,6 +28,23 @@ from xai.xai_engine import (
 from xai.nlp_explainer import generate_clinical_explanation, clean_class_name, is_normal
 from xai.report_generator import generate_pdf_report
 
+logger = logging.getLogger("blackboxmd")
+
+# The UI is served by this app, so it needs no CORS. These are the Vite dev server and local addresses.
+# TODO(Shraddha): add the Hugging Face Space URL once it exists (or set ALLOWED_ORIGINS there).
+DEFAULT_ORIGINS = ("http://localhost:3000,http://127.0.0.1:3000,http://localhost:8000,http://127.0.0.1:8000,"
+                   "http://localhost:7860,http://127.0.0.1:7860")
+
+def allowed_origins() -> list:
+    """Origins from the comma-separated ALLOWED_ORIGINS variable, or the local defaults."""
+    value = os.environ.get("ALLOWED_ORIGINS") or DEFAULT_ORIGINS
+    return [origin.strip().rstrip("/") for origin in value.split(",") if origin.strip()]
+
+def internal_error(what: str) -> HTTPException:
+    """Log the current exception and return a 500 that does not reveal it."""
+    logger.exception("%s failed", what)
+    return HTTPException(status_code=500, detail="Internal server error")
+
 app = FastAPI(
     title="BLACKBOX MD — XAI Backend API",
     description="Explainable AI research prototype for chest CT classification. Not for clinical use.",
@@ -35,7 +53,7 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=allowed_origins(),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -249,8 +267,8 @@ async def handle_predict(
         }
     except HTTPException:
         raise
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    except Exception:
+        raise internal_error("Prediction")
 
 @app.post("/api/explain")
 async def handle_explain(
@@ -343,8 +361,8 @@ async def handle_explain(
         }
     except HTTPException:
         raise
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    except Exception:
+        raise internal_error("Explanation")
 
 @app.post("/api/report/pdf")
 async def handle_generate_pdf_report(
@@ -417,8 +435,8 @@ async def handle_generate_pdf_report(
         )
     except HTTPException:
         raise
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"PDF generation error: {str(e)}")
+    except Exception:
+        raise internal_error("PDF report")
 
 @app.post("/api/report/export-custom-pdf")
 async def handle_export_custom_pdf(payload: Dict[str, Any] = Body(...)):
@@ -460,8 +478,11 @@ async def handle_export_custom_pdf(payload: Dict[str, Any] = Body(...)):
         )
     except HTTPException:
         raise
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Custom PDF export error: {str(e)}")
+    except (AttributeError, KeyError, TypeError, ValueError):
+        logger.warning("Custom PDF export: unusable payload", exc_info=True)
+        raise HTTPException(status_code=400, detail="The report data is not valid")
+    except Exception:
+        raise internal_error("Custom PDF export")
 
 @app.get("/api/metrics")
 async def get_metrics():
@@ -474,7 +495,7 @@ async def get_metrics():
         try:
             history = np.load(history_path, allow_pickle=True).item()
         except Exception as e:
-            print("Error loading training history:", e)
+            logger.warning("Could not load the training history: %s", e)
 
     test_results = None
     if labels_path.exists() and preds_path.exists():
@@ -492,7 +513,7 @@ async def get_metrics():
                 "classification_report": report
             }
         except Exception as e:
-            print("Error loading test results:", e)
+            logger.warning("Could not load the test results: %s", e)
 
     return {
         "history": history,

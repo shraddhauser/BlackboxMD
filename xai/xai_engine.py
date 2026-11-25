@@ -1,6 +1,7 @@
 import os
 import io
 import json
+import logging
 import base64
 import numpy as np
 import torch
@@ -8,6 +9,8 @@ import torch.nn as nn
 from torchvision import models, transforms
 from PIL import Image
 import matplotlib
+
+logger = logging.getLogger("blackboxmd")
 
 IMAGE_SIZE = 256
 # Prefer the v2 checkpoint (trained on the deduplicated split) when it has been downloaded/trained;
@@ -81,7 +84,7 @@ def load_model(force_reload=False):
             _cached_classes = class_names
             return model, class_names
         except Exception as e:
-            print(f"[Warning] Could not load checkpoint from {MODEL_PATH}: {e}")
+            logger.warning("Could not load checkpoint from %s: %s", MODEL_PATH, e)
             raise ModelUnavailableError(f"Could not load checkpoint {MODEL_PATH}") from e
 
     # An ImageNet model with an untrained classifier used to be served here; its "diagnoses" were random.
@@ -239,8 +242,8 @@ def run_integrated_gradients(model, image_tensor, target_index, original_image):
             "features": features,
             "description": "Model attention: pixel gradients integrated along a path from a black image."
         }
-    except Exception as e:
-        print(f"Error running Integrated Gradients: {e}")
+    except Exception:
+        logger.exception("Integrated Gradients failed")
         return None
 
 def run_shap(model, image_tensor, target_index, original_image):
@@ -309,8 +312,8 @@ def run_shap(model, image_tensor, target_index, original_image):
             "features": features,
             "description": "Model attention: approximate Shapley values per pixel, computed at 128x128."
         }
-    except Exception as e:
-        print(f"Error running SHAP: {e}")
+    except Exception:
+        logger.exception("SHAP failed")
         return None
 
 if __name__ == "__main__":
