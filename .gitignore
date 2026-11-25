@@ -20,3 +20,7 @@ docs/baseline_before_revamp.txt
 
 # Model weights (download with scripts/download_weights.py)
 models/*.pth
+
+# Local environment
+.env
+.venv/
