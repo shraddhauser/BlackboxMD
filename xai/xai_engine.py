@@ -193,7 +193,7 @@ def run_gradcam(model, image_tensor, target_index, original_image):
     try:
         from xai.feature_extractor import extract_heatmap_features
         features = extract_heatmap_features(cam)
-    except Exception as e:
+    except Exception:
         try:
             from feature_extractor import extract_heatmap_features
             features = extract_heatmap_features(cam)

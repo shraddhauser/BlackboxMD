@@ -2,8 +2,6 @@ import torch
 import torch.nn as nn
 from torchvision import models, transforms
 from PIL import Image
-import numpy as np
-import os
 
 IMAGE_SIZE = 256
 MODEL_PATH = "models/best_densenet121.pth"

@@ -1,14 +1,13 @@
 import os
 import io
 import re
-import json
 import base64
 from pathlib import Path
 from typing import Optional, Dict, Any
 
 import numpy as np
 from fastapi import FastAPI, File, UploadFile, Form, HTTPException, Body
-from fastapi.responses import HTMLResponse, FileResponse, JSONResponse, Response
+from fastapi.responses import HTMLResponse, FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from PIL import Image
@@ -130,7 +129,7 @@ async def get_status():
     try:
         model, classes = load_model()
         model_loaded = True
-    except Exception as e:
+    except Exception:
         model_loaded = False
         classes = DEFAULT_CLASSES
 

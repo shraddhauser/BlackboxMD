@@ -1,10 +1,9 @@
 import os
 import sys
-import numpy as np
 import torch
 import matplotlib.pyplot as plt
 
-from xai_common import load_model, load_image, predict, device
+from xai_common import load_model, load_image, predict
 
 IMAGE_PATH = sys.argv[1]
 
