@@ -143,8 +143,6 @@ More: [docs/MODEL_CARD.md](docs/MODEL_CARD.md).
 
 Needs Python 3.11 and git. Node is only needed to change the UI: the built UI is in the repository.
 
-<!-- TODO(Shraddha): densenet121_v2.pth must be uploaded to the v2.0-weights release before the download command works. -->
-
 **Windows (PowerShell)**
 
 ```powershell
