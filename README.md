@@ -11,9 +11,10 @@ short_description: Lung CT classification demo, research prototype
 
 ![BlackboxMD](docs/images/banner.svg)
 
+[![CI](https://github.com/shraddhauser/BlackboxMD/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/shraddhauser/BlackboxMD/actions/workflows/ci.yml)
 ![Python 3.11](https://img.shields.io/badge/python-3.11-blue)
 [![Code licence: MIT](https://img.shields.io/badge/code%20licence-MIT-green)](LICENSE)
-<!-- TODO: CI badge once the workflow is green (Phase 6). TODO(Shraddha): Live Demo badge once the Space is public. -->
+<!-- TODO(Shraddha): Live Demo badge once the Space is public. -->
 
 BlackboxMD classifies a 2D chest CT image into four classes (adenocarcinoma, large cell carcinoma, squamous cell
 carcinoma, normal) and shows what influenced the model: a Grad-CAM overlay, a short template-based text and a PDF
