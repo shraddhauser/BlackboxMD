@@ -45,7 +45,7 @@ A team of four built BlackboxMD. See [CONTRIBUTORS.md](CONTRIBUTORS.md).
 
 <!-- TODO(Shraddha): 2-3 sentences on exactly what you built. -->
 
-**My role (Shraddha):** TODO
+**My role (Shraddha):** TEAM LEAD
 
 ## Architecture
 
