@@ -184,3 +184,10 @@ def test_storage_stays_inside_data_dir(client, tmp_path):
     analyze(client)
     files = [p for p in Path(tmp_path).rglob("*") if p.is_file()]
     assert files and all((tmp_path / "data") in p.parents for p in files)
+
+
+def test_studies_keep_upload_order_within_one_second(client):
+    order = ["MRI", "CT", "XRAY", "CT"]
+    for m in order:
+        upload(client, m)
+    assert [s["modality"] for s in analyze(client).json()["studies"]] == order

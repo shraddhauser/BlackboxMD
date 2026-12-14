@@ -32,7 +32,7 @@ def load_model(weights_path=None, device=None):
     if key not in _cache:
         if not weights_path.is_file():
             raise FileNotFoundError(f"No weights at {weights_path}. Train first (models/mri/train.py).")
-        ckpt = torch.load(weights_path, map_location=device, weights_only=False)
+        ckpt = torch.load(weights_path, map_location=device, weights_only=True)
         model = build_model(pretrained=False)
         model.load_state_dict(ckpt["state_dict"])
         model.to(device).eval()

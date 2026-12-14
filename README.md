@@ -5,7 +5,7 @@ for clinical use.**
 
 | Folder | Status |
 |---|---|
-| `models/xray/` | Chest X-ray pneumonia classifier: training, evaluation, Grad-CAM and `predict()` written; not trained yet |
+| `models/xray/` | Chest X-ray pneumonia classifier (DenseNet-121, trained once on Colab): test accuracy 89.4%, AUROC 0.972, specificity only 72.6%, see its README |
 | `models/ct/` | Lung CT 4-class classifier from BlackboxMD (trained, v2 weights): `predict()` with Grad-CAM |
 | `models/mri/` | ACDC cardiac MRI 5-class classifier (ResNet-18, one slice per patient): training, Grad-CAM and `predict()` written; not trained yet |
 | `backend/` | FastAPI: upload studies, modality router, findings JSON, combined report |
@@ -13,7 +13,8 @@ for clinical use.**
 | `reporting/` | Fixed-template report per patient (Findings, Cross-scan comparison, Impression, Recommendation) |
 | `docs/` | Documentation |
 
-No X-ray or MRI results are reported here until a training run has produced their `outputs/metrics.json`.
+X-ray numbers come from `models/xray/outputs/metrics.json`. No MRI results are reported until a training run has
+produced `models/mri/outputs/metrics.json`.
 
 ## Setup
 

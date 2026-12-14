@@ -10,6 +10,7 @@ import json
 import os
 import re
 import threading
+import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -51,7 +52,7 @@ class Store:
         d.mkdir()
         (d / f"input{suffix}").write_bytes(content)
         meta = {"study_id": study_id, "patient_ref": patient_ref, "modality": modality, "input_file": f"input{suffix}",
-                "uploaded_utc": utc_now(), "status": "uploaded"}
+                "uploaded_utc": utc_now(), "upload_seq": time.time_ns(), "status": "uploaded"}
         with self._lock:
             self._write_json(d / "meta.json", meta)
         return meta
@@ -81,7 +82,7 @@ class Store:
             meta = json.loads(meta_path.read_text(encoding="utf-8"))
             if meta["patient_ref"] == patient_ref:
                 studies.append(meta)
-        return sorted(studies, key=lambda m: (m["uploaded_utc"], m["study_id"]))
+        return sorted(studies, key=lambda m: (m.get("upload_seq", 0), m["uploaded_utc"], m["study_id"]))
 
     def save_findings(self, study_id: str, findings: dict) -> None:
         with self._lock:

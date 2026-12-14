@@ -33,7 +33,7 @@ def load_model(weights_path=None, device=None):
     if key not in _cache:
         if not weights_path.is_file():
             raise FileNotFoundError(f"No weights at {weights_path}. Run: python models/ct/infer.py --download-weights")
-        ckpt = torch.load(weights_path, map_location=device, weights_only=False)
+        ckpt = torch.load(weights_path, map_location=device, weights_only=True)
         class_names = list(ckpt.get("class_names", CLASS_NAMES))
         model = build_model(len(class_names))
         model.load_state_dict(ckpt["model_state_dict"])

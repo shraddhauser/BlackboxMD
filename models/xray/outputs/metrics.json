@@ -1,0 +1,132 @@
+{
+  "dataset": "kaggle paultimothymooney/chest-xray-pneumonia",
+  "created_utc": "2026-12-14T20:57:12+00:00",
+  "device": "cuda",
+  "gpu": "Tesla T4",
+  "arch": "densenet121",
+  "pretrained": true,
+  "image_size": 224,
+  "best_epoch": 3,
+  "positive_class": "PNEUMONIA",
+  "test": {
+    "accuracy": 0.8942307692307693,
+    "auroc": 0.9724304185842647,
+    "sensitivity": 0.9948717948717949,
+    "specificity": 0.7264957264957265,
+    "confusion_matrix": {
+      "tn": 170,
+      "fp": 64,
+      "fn": 2,
+      "tp": 388
+    },
+    "n_images": 624,
+    "threshold": 0.5
+  },
+  "history": [
+    {
+      "epoch": 1,
+      "backbone_frozen": true,
+      "train_loss": 0.3115704013197812,
+      "train_images_used": 4682,
+      "subsampled": false,
+      "seconds": 97.9,
+      "val_auroc": 0.9806445993031359,
+      "val_accuracy": 0.8872727272727273
+    },
+    {
+      "epoch": 2,
+      "backbone_frozen": false,
+      "train_loss": 0.11430375459407038,
+      "train_images_used": 4682,
+      "subsampled": false,
+      "seconds": 92.4,
+      "val_auroc": 0.9982055749128921,
+      "val_accuracy": 0.9818181818181818
+    },
+    {
+      "epoch": 3,
+      "backbone_frozen": false,
+      "train_loss": 0.06396926389684895,
+      "train_images_used": 4682,
+      "subsampled": false,
+      "seconds": 97.1,
+      "val_auroc": 0.9989547038327526,
+      "val_accuracy": 0.9781818181818182
+    }
+  ],
+  "split": {
+    "train_images": 4682,
+    "val_images": 550,
+    "test_images": 624,
+    "val_method": "train/ + val/ pooled, 10% of patient IDs held out (seed 42)",
+    "test_method": "dataset's own test/ folder",
+    "test_patient_ids_also_in_train_or_val": 170
+  },
+  "gradcam_examples": [
+    {
+      "file": "gradcam_1_TP_true-PNEUMONIA_pred-PNEUMONIA.png",
+      "source": "person109_bacteria_527.jpeg",
+      "kind": "TP",
+      "true": "PNEUMONIA",
+      "predicted": "PNEUMONIA",
+      "pneumonia_probability": 0.9999611377716064
+    },
+    {
+      "file": "gradcam_2_TP_true-PNEUMONIA_pred-PNEUMONIA.png",
+      "source": "person99_bacteria_473.jpeg",
+      "kind": "TP",
+      "true": "PNEUMONIA",
+      "predicted": "PNEUMONIA",
+      "pneumonia_probability": 0.9997612833976746
+    },
+    {
+      "file": "gradcam_3_TN_true-NORMAL_pred-NORMAL.png",
+      "source": "IM-0030-0001.jpeg",
+      "kind": "TN",
+      "true": "NORMAL",
+      "predicted": "NORMAL",
+      "pneumonia_probability": 0.03597285598516464
+    },
+    {
+      "file": "gradcam_4_TN_true-NORMAL_pred-NORMAL.png",
+      "source": "NORMAL2-IM-0131-0001.jpeg",
+      "kind": "TN",
+      "true": "NORMAL",
+      "predicted": "NORMAL",
+      "pneumonia_probability": 0.17606884241104126
+    },
+    {
+      "file": "gradcam_5_FP_true-NORMAL_pred-PNEUMONIA.png",
+      "source": "NORMAL2-IM-0322-0001.jpeg",
+      "kind": "FP",
+      "true": "NORMAL",
+      "predicted": "PNEUMONIA",
+      "pneumonia_probability": 0.9667786955833435
+    },
+    {
+      "file": "gradcam_6_FN_true-PNEUMONIA_pred-NORMAL.png",
+      "source": "person154_bacteria_728.jpeg",
+      "kind": "FN",
+      "true": "PNEUMONIA",
+      "predicted": "NORMAL",
+      "pneumonia_probability": 0.016122853383421898
+    }
+  ],
+  "versions": {
+    "python": "3.13.18",
+    "torch": "2.14.1+cu130",
+    "timm": "1.0.31"
+  },
+  "args": {
+    "data": "/content/data",
+    "out": "/content/blackboxmd-multimodal/models/xray/outputs",
+    "arch": null,
+    "epochs": 3,
+    "batch_size": 32,
+    "epoch_budget": 300,
+    "val_fraction": 0.1,
+    "workers": 2,
+    "seed": 42,
+    "no_pretrained": false
+  }
+}

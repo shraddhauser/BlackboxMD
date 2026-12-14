@@ -12,6 +12,7 @@ evidence.heatmap: URL of the Grad-CAM image for the top class; null for the othe
 
 import hashlib
 import importlib
+import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional
@@ -42,6 +43,14 @@ def _sha256_prefix(path: Path, n=12) -> str:
     return h.hexdigest()[:n]
 
 
+def _arch_from_metrics(weights: Path):
+    """Architecture recorded by train.py in metrics.json next to the weights (X-ray: densenet121 or resnet18)."""
+    try:
+        return json.loads((weights.parent / "metrics.json").read_text(encoding="utf-8")).get("arch")
+    except (OSError, ValueError):
+        return None
+
+
 def load_real_predictor(modality: str) -> Predictor:
     package = MODEL_PACKAGES[modality]
     try:
@@ -53,7 +62,7 @@ def load_real_predictor(modality: str) -> Predictor:
     if not weights.is_file():
         raise ModelUnavailable(f"{modality} model weights not found ({weights.name}); the model has not been "
                                "trained or downloaded yet")
-    arch = getattr(common, "ARCH", None) or weights.stem
+    arch = getattr(common, "ARCH", None) or _arch_from_metrics(weights) or weights.stem
     return Predictor(predict=infer.predict, model_version=f"{modality.lower()}/{arch}@sha256:{_sha256_prefix(weights)}")
 
 

@@ -32,3 +32,20 @@ def test_real_ct_end_to_end(tmp_path):
     assert c.get(fj["findings"][0]["evidence"]["heatmap"]).status_code == 200
     text = c.get(body["report_url"], params={"format": "text"}).text
     assert "Large cell carcinoma" in text and "NOT A DIAGNOSIS" in text
+
+
+XRAY_SAMPLE = Path(os.environ.get("XRAY_SAMPLE_IMAGE", "missing-sample.jpeg"))
+
+
+@pytest.mark.skipif(not XRAY_SAMPLE.is_file(), reason="XRAY_SAMPLE_IMAGE not given")
+def test_real_xray_end_to_end(tmp_path):
+    from models.xray.common import WEIGHTS_PATH as XRAY_WEIGHTS
+    if not XRAY_WEIGHTS.is_file():
+        pytest.skip("X-ray weights missing")
+    c = TestClient(create_app(store=Store(tmp_path)))
+    r = c.post("/studies", data={"modality": "XRAY", "patient_ref": "DEMO-X"},
+               files={"file": ("x.jpeg", XRAY_SAMPLE.read_bytes(), "image/jpeg")})
+    assert r.status_code == 201
+    fj = c.post("/patients/DEMO-X/analyze").json()["studies"][0]
+    assert fj["findings"][0]["code"] in {"NORMAL", "PNEUMONIA"}
+    assert fj["model_version"].startswith("xray/densenet121@sha256:")
