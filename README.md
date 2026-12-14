@@ -31,6 +31,21 @@ Example reports (model outputs for two dataset images, no patient data):
 [clinical_report_000114.pdf](results/clinical_report_000114.pdf) and
 [test_sample_report.pdf](results/test_sample_report.pdf).
 
+Screenshots of a local run on the bundled sample `large.cell.carcinoma/000108.png` with the v2 checkpoint on CPU.
+This sample may be in the training data of the served checkpoint, so the confidence shown is not evidence of accuracy.
+
+**1. Choose an image and the explanation methods**
+
+![Upload screen with a sample selected and Grad-CAM ticked](docs/images/screenshot-upload.png)
+
+**2. Prediction, class probabilities, attention summary, template text and the Grad-CAM map**
+
+![Prediction and Grad-CAM result](docs/images/screenshot-prediction.png)
+
+**3. PDF report, first page**
+
+![First page of the generated PDF report](docs/images/screenshot-report.png)
+
 ## The problem
 
 An image classifier returns a class and a percentage, but not why. Without that, a person cannot see whether the model
