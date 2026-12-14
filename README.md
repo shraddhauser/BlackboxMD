@@ -6,7 +6,7 @@ for clinical use.**
 | Folder | Status |
 |---|---|
 | `models/xray/` | Chest X-ray pneumonia classifier: training, evaluation, Grad-CAM and `predict()` written; not trained yet |
-| `models/ct/` | Planned |
+| `models/ct/` | Lung CT 4-class classifier from BlackboxMD (trained, v2 weights): `predict()` with Grad-CAM |
 | `models/mri/` | Planned |
 | `backend/` | Planned: API serving the models |
 | `frontend/` | Planned: web UI |
@@ -29,3 +29,7 @@ gitignored and must never be committed.
 ## Chest X-ray model
 
 See [models/xray/README.md](models/xray/README.md).
+
+## Lung CT model
+
+See [models/ct/README.md](models/ct/README.md).
