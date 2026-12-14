@@ -9,6 +9,8 @@ kaggle.json
 
 # Data (download it, do not commit it)
 data/
+# Backend storage: uploaded studies, heatmaps and reports
+var/
 datasets/
 chest_xray/
 *.zip

@@ -8,9 +8,9 @@ for clinical use.**
 | `models/xray/` | Chest X-ray pneumonia classifier: training, evaluation, Grad-CAM and `predict()` written; not trained yet |
 | `models/ct/` | Lung CT 4-class classifier from BlackboxMD (trained, v2 weights): `predict()` with Grad-CAM |
 | `models/mri/` | ACDC cardiac MRI 5-class classifier (ResNet-18, one slice per patient): training, Grad-CAM and `predict()` written; not trained yet |
-| `backend/` | Planned: API serving the models |
+| `backend/` | FastAPI: upload studies, modality router, findings JSON, combined report |
 | `frontend/` | Planned: web UI |
-| `reporting/` | Planned: reports from model outputs |
+| `reporting/` | Fixed-template report per patient (Findings, Cross-scan comparison, Impression, Recommendation) |
 | `docs/` | Documentation |
 
 No X-ray or MRI results are reported here until a training run has produced their `outputs/metrics.json`.
@@ -37,3 +37,15 @@ See [models/ct/README.md](models/ct/README.md).
 ## Cardiac MRI model
 
 See [models/mri/README.md](models/mri/README.md).
+
+## API and reports
+
+`uvicorn backend.main:app` from the repository root. See [backend/README.md](backend/README.md) and
+[reporting/README.md](reporting/README.md). Decision support only, not a diagnosis.
+
+## Tests
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
+```
