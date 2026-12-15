@@ -1,3 +1,6 @@
-# Frontend
+# BlackboxMD frontend
 
-Planned: a web UI for the backend. Nothing is implemented here yet.
+npm install
+npm run dev
+
+Backend (later): set VITE_API_URL; see src/lib/api.js.
