@@ -28,6 +28,7 @@ Set `VITE_API_URL` only if the backend runs somewhere else.
 | `src/pages/Dashboard.jsx` | Upload cards (modality and scan date per scan), ultrasound card, results |
 | `src/components/Ultrasound.jsx` | Ultrasound clip checks (MP4/WebM, 3-60 s, at least 480 x 360, under 100 MB); "in development" |
 | `src/lib/report.js` | PDF report laid out as an EHR-style form in the site colours |
+| `src/components/Progress.jsx` | "Analysis in progress" panel with the run's steps while uploads and models run |
 | `src/components/Viewer.jsx` | Image, DICOM (Cornerstone) and NIfTI placeholder viewer |
 
 Patient identifiers must be pseudonyms (`^[A-Za-z0-9._-]{1,64}$`); left empty, a random one is created.

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import dicomParser from 'dicom-parser';
 import Viewer from '../components/Viewer';
 import Ultrasound, { checkClip } from '../components/Ultrasound';
+import Progress from '../components/Progress';
 import { MODALITIES, PATIENT_RE, analysePatient, section, uploadStudy } from '../lib/api';
 import { makeReport } from '../lib/report';
 
@@ -17,6 +18,7 @@ export default function Dashboard() {
   const [patient, setPatient] = useState('');
   const [same, setSame] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState(null); // {steps, current} while a run is going
   const [note, setNote] = useState('');
   const [result, setResult] = useState(null);
   const [clip, setClip] = useState(null);
@@ -66,20 +68,27 @@ export default function Dashboard() {
     setBusy(true); setNote(''); setResult(null);
     const ref = patient || newRef();
     if (!patient) setPatient(ref);
+    const name = m => MODALITIES.find(([c]) => c === m)?.[1] || m;
+    const steps = [...list.map((s, i) => `Uploading scan 0${i + 1} (${name(s.modality)})`), ...(clip ? ['Uploading the ultrasound clip'] : []),
+      `Running the AI model${list.length > 1 ? 's' : ''} and Grad-CAM`, 'Comparing with earlier scans and building the report'];
+    let step = 0;
+    const next = () => setProgress({ steps, current: ++step });
+    setProgress({ steps, current: 0 });
     try {
       const ids = [];
       for (const s of list) {
         const key = [ref, s.id, s.modality, s.date].join('|');
         uploaded.current[key] ||= (await uploadStudy(s.file, s.modality, ref, s.date)).study_id;
-        ids.push(uploaded.current[key]);
+        ids.push(uploaded.current[key]); next();
       }
       if (clip) {
         const key = [ref, clip.url].join('|');
         uploaded.current[key] ||= (await uploadStudy(clip.file, 'ULTRASOUND', ref)).study_id;
+        next();
       }
-      setResult(await analysePatient(ids, ref));
+      setResult(await analysePatient(ids, ref, next));
     } catch (e) { setNote(e.message); }
-    setBusy(false);
+    setProgress(null); setBusy(false);
   }
   const R = result?.scans || [];
   const rep = result?.report;
@@ -88,6 +97,7 @@ export default function Dashboard() {
   const findings = r => r?.findings?.map(f => f.label).join(', ');
 
   return <main className="wrap space-y-8">
+    {progress && <Progress {...progress} />}
     <section>
       <h2>Upload & analyse medical scans</h2>
       <label className="block mb-4 text-sm font-semibold">Patient identifier (optional, pseudonym only)
@@ -145,7 +155,16 @@ export default function Dashboard() {
 
     <section><h2>Patient-level analysis</h2><div className="card space-y-2">
       {rep ? <>
-          <h3>Cross-scan comparison</h3>{section(rep, 'Cross-scan comparison').map(l => <p key={l}>{l}</p>)}
+          <h3>Patient history</h3>
+          <div className="overflow-x-auto"><table className="w-full text-sm text-left">
+            <thead className="bg-teal text-white"><tr>{['#', 'Date', 'Modality', 'AI result', 'Probability', 'Status', 'Change'].map(h => <th key={h} className="px-2 py-1.5 font-semibold">{h}</th>)}</tr></thead>
+            <tbody>{rep.history_rows.map((h, k) => <tr key={h.n} className={k % 2 ? 'bg-mist' : 'bg-sky'}>
+              <td className="px-2 py-1.5">{h.n}</td><td className="px-2 py-1.5 whitespace-nowrap">{h.date}</td><td className="px-2 py-1.5">{h.modality_name}</td>
+              <td className="px-2 py-1.5">{h.result}</td><td className="px-2 py-1.5">{h.probability_text}</td>
+              <td className={`px-2 py-1.5 font-semibold ${{ positive: 'text-red-700', negative: 'text-teal', uncertain: 'text-amber-800' }[h.status] || 'text-slate-500'}`}>{h.status_text}</td>
+              <td className="px-2 py-1.5" title={h.detail}>{h.change}{h.detail && h.change !== '-' ? <span className="block text-xs">{h.detail}</span> : null}</td>
+            </tr>)}</tbody></table></div>
+          <h3 className="pt-2">Cross-scan comparison</h3>{section(rep, 'Cross-scan comparison').filter(l => !l.startsWith('History, ')).map(l => <p key={l}>{l}</p>)}
           <h3 className="pt-2">Impression</h3>{section(rep, 'Impression').map(l => <p key={l}>{l}</p>)}
           <h3 className="pt-2">Recommendation</h3>{section(rep, 'Recommendation').map(l => <p key={l}>{l}</p>)}
         </>

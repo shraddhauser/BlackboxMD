@@ -39,8 +39,9 @@ export const section = (report, title) => report?.sections?.find(s => s.title ==
 
 // studyIds: the study_id of each scan on screen, in order (already uploaded).
 // Returns { scans: [view per scan], report, heatmaps: {study_id: dataURL} }.
-export async function analysePatient(studyIds, patientRef) {
+export async function analysePatient(studyIds, patientRef, onStep = () => {}) {
   const a = await call(`/patients/${encodeURIComponent(patientRef)}/analyze`, { method: 'POST' });
+  onStep();
   const report = await call(a.report_url);
   const heatmaps = {};
   await Promise.all(report.explainability_rows.filter(r => r.heatmap).map(async r => { heatmaps[r.study_id] = await dataUrl(r.heatmap); }));

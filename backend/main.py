@@ -85,17 +85,18 @@ def create_app(store: Store = None, router: ModalityRouter = None, frontend_dir:
             raise HTTPException(status_code=404, detail="No studies for this patient_ref")
         for meta in studies:
             try:
-                findings = router.analyze(meta, store.input_path(meta), store.heatmap_path(meta["study_id"]),
-                                          f"/studies/{meta['study_id']}/heatmap.png")
+                findings, details = router.analyze_with_details(
+                    meta, store.input_path(meta), store.heatmap_path(meta["study_id"]),
+                    f"/studies/{meta['study_id']}/heatmap.png")
                 store.save_findings(meta["study_id"], findings)
-                meta.update(status="analyzed", reason=None, analyzed_utc=utc_now())
+                meta.update(status="analyzed", reason=None, analyzed_utc=utc_now(), **details)
                 meta["findings_json"] = findings
             except ModelUnavailable as e:
-                meta.update(status="not_analysed", reason=str(e))
+                meta.update(status="not_analysed", reason=str(e), probabilities=None)
                 meta["findings_json"] = None
             except Exception:
                 logger.exception("analysis failed for study %s", meta["study_id"])
-                meta.update(status="not_analysed", reason="The model failed on this file")
+                meta.update(status="not_analysed", reason="The model failed on this file", probabilities=None)
                 meta["findings_json"] = None
             store.update_study({k: v for k, v in meta.items() if k != "findings_json"})
         report = build_report(store.new_report_id(), patient_ref, utc_now(), studies)

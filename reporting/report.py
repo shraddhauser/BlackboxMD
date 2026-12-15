@@ -7,10 +7,14 @@ Every sentence comes from the templates below and only repeats values from the f
 metadata; nothing is generated freely. Findings with status "uncertain" are marked UNCERTAIN_TEXT.
 
 The report carries both plain lines per section (for the text version) and structured rows (study_rows,
-finding_rows, changes, explainability_rows) that the web app lays out as a form.
+finding_rows, changes, explainability_rows, ai_rows, history_rows) that the web app lays out as a form.
+Background text on each finding and model (what the disease is, how the model works, how reliable it was on test data)
+comes from reporting/knowledge.py and the models' metrics.json, never from the patient.
 """
 
-TEMPLATE_VERSION = "2"
+from reporting.knowledge import DISEASE_INFO, how_it_works, reliability
+
+TEMPLATE_VERSION = "3"
 SECTION_TITLES = ["Patient and study information", "Findings", "Cross-scan comparison", "Impression",
                   "Recommendation", "Explainability"]
 UNCERTAIN_TEXT = "uncertain, refer to doctor"
@@ -49,7 +53,7 @@ MODALITY_SCOPE = {
     "MRI": "five cardiac groups (ACDC) on one short-axis MRI slice",
     "ULTRASOUND": "no model yet (in development)",
 }
-STATUS_TEXT = {"positive": "Positive", "negative": "Negative", "uncertain": f"Uncertain, {UNCERTAIN_TEXT}"}
+STATUS_TEXT = {"positive": "Positive", "negative": "Negative", "uncertain": "Uncertain, refer to doctor"}
 
 
 def label(code: str) -> str:
@@ -157,6 +161,58 @@ def _change(prev, cur):
     if a["status"] == "positive" and b["status"] == "negative":
         return "Not seen now", f"{label(a['code'])} earlier, not found by the model now"
     return "Stable", "no abnormal model output in either study"
+
+
+def _ai_rows(analysed, numbers):
+    """Per analysed study: what the AI found (all class scores), background on that finding, how the model reached
+    it and how reliable the model was on held-out data."""
+    rows = []
+    for s in analysed:
+        top = _top(s["findings_json"])
+        probs = s.get("probabilities") or {f["code"]: f["probability"] for f in s["findings_json"]["findings"]}
+        rel, rel_source = reliability(s["modality"], top["code"])
+        info = DISEASE_INFO.get(top["code"], {})
+        loc = top["evidence"].get("location")
+        rows.append({
+            "n": numbers[s["study_id"]], "study_id": s["study_id"], "modality": s["modality"],
+            "modality_name": modality_name(s["modality"]), "scan_date": _date_of(s),
+            "code": top["code"], "result": label(top["code"]), "probability": top["probability"],
+            "probability_text": pct(top["probability"]), "status": top["status"],
+            "status_text": STATUS_TEXT.get(top["status"], top["status"]),
+            "scope": MODALITY_SCOPE.get(s["modality"], ""),
+            "scores": [{"code": c, "label": label(c), "probability": p, "text": pct(p)}
+                       for c, p in sorted(probs.items(), key=lambda cp: -cp[1])],
+            "region_text": region_text(loc) if top["status"] != "negative" else
+            "not applicable (no abnormality found by the model)",
+            "about": info.get("about"), "imaging": info.get("imaging"), "next": info.get("next"),
+            "how": how_it_works(s["modality"]), "reliability": rel, "reliability_source": rel_source,
+            "model_version": s["findings_json"]["model_version"],
+        })
+    return rows
+
+
+def _history_rows(ordered, numbers, changes):
+    """Every study of the patient, oldest first, with its result and the change from the previous study of the
+    same modality."""
+    change_to = {c["to_n"]: c for c in changes}
+    seen, rows = set(), []
+    for s in ordered:
+        n, fj = numbers[s["study_id"]], s.get("findings_json")
+        if not fj:
+            rows.append({"n": n, "date": _date_of(s), "modality_name": modality_name(s["modality"]),
+                         "result": "not analysed", "probability_text": "-", "status": "not_analysed",
+                         "status_text": "Not analysed", "change": "-", "detail": s.get("reason") or ""})
+            continue
+        top = _top(fj)
+        c = change_to.get(n)
+        first = s["modality"] not in seen
+        seen.add(s["modality"])
+        rows.append({"n": n, "date": _date_of(s), "modality_name": modality_name(s["modality"]),
+                     "result": label(top["code"]), "probability_text": pct(top["probability"]),
+                     "status": top["status"], "status_text": STATUS_TEXT.get(top["status"], top["status"]),
+                     "change": c["change"] if c else ("Baseline" if first else "-"),
+                     "detail": c["detail"] if c else ("first analysed study of this type" if first else "")})
+    return rows
 
 
 def _comparison(analysed, numbers):
@@ -301,6 +357,8 @@ def build_report(report_id: str, patient_ref: str, created_utc: str, studies: li
     finding_rows = _finding_rows(analysed, numbers)
     changes, comparison_lines = _comparison(analysed, numbers)
     explain_rows, explain_lines = _explainability(analysed, numbers)
+    ai_rows = _ai_rows(analysed, numbers)
+    history_rows = _history_rows(ordered, numbers, changes)
 
     info_lines = [f"Patient ID: {patient_ref}"]
     for r in study_rows:
@@ -311,8 +369,12 @@ def build_report(report_id: str, patient_ref: str, created_utc: str, studies: li
     for r in finding_rows:
         heat = f"; heatmap: {r['heatmap']}" if r["heatmap"] else ""
         finding_lines.append(f"Study {r['n']}, {r['modality_name']}: {r['abnormality']} ({r['code']}) | probability "
-                             f"{r['probability_text']} | status: {r['status_text']} | location: "
+                             f"{r['probability_text']} | status: {UNCERTAIN_TEXT if r['status'] == 'uncertain' else r['status_text']} | location: "
                              f"{r['location_text']}{heat}")
+    for r in ai_rows:
+        finding_lines.append(f"Study {r['n']}, all scores: " + ", ".join(f"{x['label']} {x['text']}" for x in r["scores"]))
+        if r["about"]:
+            finding_lines.append(f"Study {r['n']}, about {r['result']}: {r['about']} {r['imaging']} {r['next']}")
     for s in not_analysed:
         finding_lines.append(f"Study {numbers[s['study_id']]}, {modality_name(s['modality'])}: not analysed - "
                              f"{s.get('reason') or 'unknown reason'}")
@@ -320,10 +382,15 @@ def build_report(report_id: str, patient_ref: str, created_utc: str, studies: li
     sections = {
         "Patient and study information": info_lines,
         "Findings": finding_lines,
-        "Cross-scan comparison": comparison_lines,
+        "Cross-scan comparison": [f"History, study {h['n']} ({h['date']}, {h['modality_name']}): {h['result']} "
+                                  f"{h['probability_text']}, {h['status_text']}; change: {h['change']}"
+                                  for h in history_rows] + comparison_lines,
         "Impression": _impression(analysed, not_analysed, numbers),
         "Recommendation": _recommendation(analysed, not_analysed, changes, numbers),
-        "Explainability": explain_lines,
+        "Explainability": [f"Study {r['n']}, how the AI reached it: " + " ".join(r["how"]) for r in ai_rows]
+        + [f"Study {r['n']}, model reliability: " + " ".join(r["reliability"])
+           + (f" (source: {r['reliability_source']})" if r["reliability_source"] else "") for r in ai_rows]
+        + explain_lines,
     }
     report = {
         "report_id": report_id,
@@ -336,6 +403,8 @@ def build_report(report_id: str, patient_ref: str, created_utc: str, studies: li
         "finding_rows": finding_rows,
         "changes": changes,
         "explainability_rows": explain_rows,
+        "ai_rows": ai_rows,
+        "history_rows": history_rows,
         "studies": [s["findings_json"] if s.get("findings_json") else
                     {"study_id": s["study_id"], "patient_ref": s["patient_ref"], "modality": s["modality"],
                      "status": "not_analysed", "reason": s.get("reason")} for s in studies],

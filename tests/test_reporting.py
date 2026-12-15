@@ -79,7 +79,8 @@ def test_confident_findings_are_not_marked_uncertain():
 
 def test_single_study_has_no_comparison():
     rep = make(study("CT", "a", [NEG]))
-    assert section(rep, "Cross-scan comparison") == ["Only one analysed study; no cross-scan comparison is possible."]
+    assert section(rep, "Cross-scan comparison")[-1] == "Only one analysed study; no cross-scan comparison is possible."
+    assert rep["history_rows"][0]["change"] == "Baseline"
 
 
 @pytest.mark.parametrize("first, second, change", [
@@ -143,10 +144,27 @@ def test_explainability_has_heatmap_region_and_shap_note():
 def test_not_analysed_study_is_listed():
     rep = make(study("XRAY", "a", reason="XRAY model weights not found"))
     assert any("not analysed - XRAY model weights not found" in line for line in section(rep, "Findings"))
-    assert section(rep, "Cross-scan comparison") == ["No study could be analysed, so no comparison is possible."]
+    assert section(rep, "Cross-scan comparison")[-1] == "No study could be analysed, so no comparison is possible."
+    assert rep["history_rows"][0]["status"] == "not_analysed" and rep["ai_rows"] == []
     assert rep["studies"][0]["status"] == "not_analysed"
 
 
 def test_recommendation_always_ends_with_not_alone():
     for rep in (make(study("CT", "a", [NEG])), make()):
         assert section(rep, "Recommendation")[-1].startswith("Do not act on this report alone")
+
+
+def test_ai_rows_explain_finding_and_model():
+    rep = make(study("CT", "a", [POS]))
+    r = rep["ai_rows"][0]
+    assert r["result"] == "Adenocarcinoma" and r["scores"][0]["probability"] >= r["scores"][-1]["probability"]
+    assert r["about"] and r["how"] and r["reliability"]
+    assert "81.8%" in " ".join(r["reliability"])
+    assert any("how the AI reached it" in line for line in section(rep, "Explainability"))
+
+
+def test_history_table_tracks_changes_over_time():
+    rep = make(study("CT", "a", [NEG], scan_date="2025-01-01"), study("CT", "b", [POS], scan_date="2025-06-01"))
+    h = rep["history_rows"]
+    assert [x["date"] for x in h] == ["2025-01-01", "2025-06-01"]
+    assert h[0]["change"] == "Baseline" and h[1]["change"] == "New"

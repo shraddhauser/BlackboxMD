@@ -152,10 +152,16 @@ class ModalityRouter:
             self._cache[modality] = load_real_predictor(modality)  # raises ModelUnavailable; not cached then
         return self._cache[modality]
 
-    def analyze(self, study: dict, input_path: Path, heatmap_path: Path, heatmap_url: str) -> dict:
+    def analyze_with_details(self, study: dict, input_path: Path, heatmap_path: Path, heatmap_url: str):
+        """Returns (findings JSON, {"probabilities": {class: p}}): every class, for the report's probability chart."""
         predictor = self.predictor(study["modality"])
         result = predictor.predict(str(input_path))
         gradcam = result.get("gradcam")
         if gradcam is not None:
             gradcam.save(heatmap_path)
-        return to_findings(study, result, predictor.model_version, heatmap_url if gradcam is not None else None)
+        findings = to_findings(study, result, predictor.model_version, heatmap_url if gradcam is not None else None)
+        probs = {c: round(float(p), 4) for c, p in sorted(probabilities_of(result).items(), key=lambda cp: -cp[1])}
+        return findings, {"probabilities": probs}
+
+    def analyze(self, study: dict, input_path: Path, heatmap_path: Path, heatmap_url: str) -> dict:
+        return self.analyze_with_details(study, input_path, heatmap_path, heatmap_url)[0]
