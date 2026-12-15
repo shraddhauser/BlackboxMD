@@ -34,6 +34,13 @@ function Picture({ url }) {
   return <><div className="h-64 bg-black rounded-xl overflow-auto"><img src={url} alt="Uploaded scan" className="w-full h-full object-contain origin-top-left" style={{ transform: `scale(${z})` }} /></div>
     <label className="text-xs">Zoom <input type="range" min="1" max="3" step="0.1" value={z} onChange={e => setZ(+e.target.value)} /></label></>;
 }
+function Volume({ file }) {
+  return <div className="h-64 bg-black rounded-xl grid place-content-center text-center text-sm text-white p-4">
+    <p>NIfTI volume, {(file.size / 1e6).toFixed(1)} MB</p>
+    <p className="mt-1 text-white/80">No preview in the browser. The MRI model reads the middle short-axis slice; it appears with the Grad-CAM after analysis.</p>
+  </div>;
+}
 export default function Viewer({ scan }) {
+  if (scan.nifti) return <Volume file={scan.file} />;
   return scan.dicom ? <Dicom key={scan.id} id={scan.id} file={scan.file} /> : <Picture key={scan.id} url={scan.url} />;
 }

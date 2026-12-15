@@ -8,4 +8,6 @@ export default defineConfig({
   // bundle so `vite build` works. The viewer does not use segmentation.
   build: { rollupOptions: { external: ['@icr/polyseg-wasm'] } },
   worker: { format: 'es', rollupOptions: { external: ['@icr/polyseg-wasm'] } },
+  // `npm run dev`: forward /api/* to the FastAPI backend (uvicorn on port 8000)
+  server: { proxy: { '/api': { target: 'http://127.0.0.1:8000', rewrite: p => p.replace(/^\/api/, '') } } },
 });

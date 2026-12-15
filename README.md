@@ -8,20 +8,37 @@ for clinical use.**
 | `models/xray/` | Chest X-ray pneumonia classifier (DenseNet-121, trained once on Colab): test accuracy 89.4%, AUROC 0.972, specificity only 72.6%, see its README |
 | `models/ct/` | Lung CT 4-class classifier from BlackboxMD (trained, v2 weights): `predict()` with Grad-CAM |
 | `models/mri/` | ACDC cardiac MRI 5-class classifier (ResNet-18, one slice per patient): training, Grad-CAM and `predict()` written; not trained yet |
-| `backend/` | FastAPI: upload studies, modality router, findings JSON, combined report |
-| `frontend/` | Planned: web UI |
-| `reporting/` | Fixed-template report per patient (Findings, Cross-scan comparison, Impression, Recommendation) |
+| `backend/` | FastAPI: upload studies (image, DICOM, NIfTI, ultrasound clip), modality router, findings JSON, combined report |
+| `frontend/` | React web app: upload, Grad-CAM, results, PDF report form |
+| `reporting/` | Fixed 6-section report per patient (information, findings, cross-scan comparison, impression, recommendation, explainability) |
+| ultrasound | Upload and checks only; the model is in development |
 | `docs/` | Documentation |
 
 X-ray numbers come from `models/xray/outputs/metrics.json`. No MRI results are reported until a training run has
 produced `models/mri/outputs/metrics.json`.
 
-## Setup
+## Run (Windows, one command)
+
+```bat
+run.bat
+```
+
+It creates `.venv` and installs the requirements (first run only), downloads the CT weights (checked by SHA-256),
+builds the web app (first run, or `run.bat rebuild` after frontend changes; needs Node.js), then serves the app and
+the API at http://127.0.0.1:8000 and opens it. Stop it with Ctrl+C.
+
+The X-ray and MRI weights are not in git: put `best_model.pth` from the Colab outputs into `models/xray/outputs/`
+and `models/mri/outputs/`. Without them those studies show as "not analysed". Run it locally only: there is no login,
+and real patient data must not be uploaded.
+
+## Manual setup
 
 ```bash
 python -m venv .venv
 .venv\Scripts\activate            # Linux/macOS: source .venv/bin/activate
 pip install -r requirements.txt
+cd frontend && npm ci && npm run build && cd ..
+uvicorn backend.main:app --port 8000
 ```
 
 Secrets: copy `.env.example` to `.env` if you need it. `.env`, `kaggle.json`, datasets and weight files are
