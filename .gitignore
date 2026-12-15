@@ -44,3 +44,4 @@ desktop.ini
 # demo videos (large binaries, shared outside git)
 docs/demo/*.mp4
 docs/demo/*.webm
+docs/demo/*.pdf
