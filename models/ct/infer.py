@@ -48,6 +48,7 @@ def predict(image_path, weights_path=None):
     prediction: one of adenocarcinoma, large.cell.carcinoma, normal, squamous.cell.carcinoma
     probability: probability of the predicted class (0-1), softmax after temperature scaling
     probabilities: dict class -> probability
+    cam: Grad-CAM map (2D float array in [0, 1], same size as the overlay)
     gradcam: PIL image, Grad-CAM for the predicted class over the 256x256 input
     """
     model, class_names, temperature = load_model(weights_path)
@@ -57,11 +58,13 @@ def predict(image_path, weights_path=None):
         logits = model(eval_transform()(image).unsqueeze(0).to(device))[0].cpu()
     probs = torch.softmax(logits / temperature, dim=0)
     index = int(probs.argmax())
+    overlay, cam = make_gradcam(model, image, index, return_cam=True)
     return {
         "prediction": class_names[index],
         "probability": float(probs[index]),
         "probabilities": {c: float(p) for c, p in zip(class_names, probs)},
-        "gradcam": make_gradcam(model, image, index),
+        "gradcam": overlay,
+        "cam": cam,
     }
 
 

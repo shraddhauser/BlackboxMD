@@ -3,30 +3,49 @@
 Run from the repository root:  uvicorn backend.main:app --reload
 Docs: http://127.0.0.1:8000/docs
 
-POST /studies                    upload one image (+ modality, patient_ref)
+POST /studies                    upload one image or clip (+ modality, patient_ref, optional scan_date)
 POST /patients/{ref}/analyze     run the matching model on every study of the patient and build a report
 GET  /reports/{id}               the combined report (JSON, or plain text with ?format=text)
 GET  /studies/{id}/heatmap.png   Grad-CAM image referenced by evidence.heatmap
+
+If frontend/dist exists (cd frontend && npm run build), the web app is served at / as well.
 """
 
 import logging
-from typing import Literal
+from datetime import date, timedelta
+from pathlib import Path as FilePath
+from typing import Literal, Optional
 
 from fastapi import FastAPI, File, Form, HTTPException, Path, Query, Request, UploadFile
 from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.staticfiles import StaticFiles
 
 from reporting import build_report
 
 from .router import ModalityRouter, ModelUnavailable
 from .store import Store, utc_now
-from .uploads import MAX_NIFTI_BYTES, UploadError, validate_upload
+from .uploads import MAX_UPLOAD_BYTES, UploadError, validate_upload
 
 logger = logging.getLogger("blackboxmd.backend")
 PATIENT_REF_PATTERN = r"^[A-Za-z0-9._-]{1,64}$"
+DATE_PATTERN = r"^\d{4}-\d{2}-\d{2}$"
+FRONTEND_DIST = FilePath(__file__).resolve().parent.parent / "frontend" / "dist"
+
+
+def _check_scan_date(value: Optional[str]) -> Optional[str]:
+    if not value:
+        return None
+    try:
+        day = date.fromisoformat(value)
+    except ValueError:
+        raise HTTPException(status_code=422, detail="scan_date must be a real date (YYYY-MM-DD)") from None
+    if day > date.today() + timedelta(days=1):
+        raise HTTPException(status_code=422, detail="scan_date is in the future")
+    return day.isoformat()
 NOTE = "Decision support only, not a diagnosis. Do not upload real patient identifiers."
 
 
-def create_app(store: Store = None, router: ModalityRouter = None) -> FastAPI:
+def create_app(store: Store = None, router: ModalityRouter = None, frontend_dir: Optional[FilePath] = None) -> FastAPI:
     app = FastAPI(title="BlackboxMD multimodal API", version="0.1.0", description=NOTE)
     app.state.store = store or Store()
     app.state.router = router or ModalityRouter()
@@ -39,17 +58,23 @@ def create_app(store: Store = None, router: ModalityRouter = None) -> FastAPI:
     async def upload_study(
         request: Request,
         file: UploadFile = File(...),
-        modality: Literal["CT", "XRAY", "MRI"] = Form(...),
+        modality: Literal["CT", "XRAY", "MRI", "ULTRASOUND"] = Form(...),
         patient_ref: str = Form(..., pattern=PATIENT_REF_PATTERN,
                                 description="Pseudonymous reference (letters, digits, . _ -), not a real identifier"),
+        scan_date: Optional[str] = Form(None, pattern=DATE_PATTERN, description="Date the scan was taken (YYYY-MM-DD)"),
     ):
-        content = await file.read(MAX_NIFTI_BYTES + 1)
+        scan_date = _check_scan_date(scan_date)
+        content = await file.read(MAX_UPLOAD_BYTES + 1)
         try:
-            suffix = validate_upload(content, modality)
+            content, suffix, info = validate_upload(content, modality)
         except UploadError as e:
             raise HTTPException(status_code=e.status, detail=e.detail) from None
-        meta = request.app.state.store.add_study(patient_ref, modality, content, suffix)
-        return {k: meta[k] for k in ("study_id", "patient_ref", "modality", "uploaded_utc", "status")}
+        dicom_date = info.pop("dicom_study_date", None)
+        extra = {"scan_date": scan_date or dicom_date,
+                 "scan_date_source": "entered" if scan_date else "DICOM StudyDate" if dicom_date else None, **info}
+        meta = request.app.state.store.add_study(patient_ref, modality, content, suffix, extra)
+        return {k: meta.get(k) for k in ("study_id", "patient_ref", "modality", "uploaded_utc", "scan_date", "source",
+                                          "status")}
 
     @app.post("/patients/{patient_ref}/analyze")
     def analyze_patient(request: Request, patient_ref: str = Path(..., pattern=PATIENT_REF_PATTERN)):
@@ -103,6 +128,9 @@ def create_app(store: Store = None, router: ModalityRouter = None) -> FastAPI:
             raise HTTPException(status_code=404, detail="Heatmap not found")
         return FileResponse(path, media_type="image/png")
 
+    dist = frontend_dir if frontend_dir is not None else FRONTEND_DIST
+    if (dist / "index.html").is_file():  # mounted last, so the API routes above take precedence
+        app.mount("/", StaticFiles(directory=dist, html=True), name="frontend")
     return app
 
 

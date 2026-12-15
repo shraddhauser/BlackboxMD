@@ -46,13 +46,13 @@ class Store:
             raise KeyError(study_id)
         return self.root / "studies" / study_id
 
-    def add_study(self, patient_ref: str, modality: str, content: bytes, suffix: str) -> dict:
+    def add_study(self, patient_ref: str, modality: str, content: bytes, suffix: str, extra: dict = None) -> dict:
         study_id = uuid.uuid4().hex
         d = self.study_dir(study_id)
         d.mkdir()
         (d / f"input{suffix}").write_bytes(content)
         meta = {"study_id": study_id, "patient_ref": patient_ref, "modality": modality, "input_file": f"input{suffix}",
-                "uploaded_utc": utc_now(), "upload_seq": time.time_ns(), "status": "uploaded"}
+                "uploaded_utc": utc_now(), "upload_seq": time.time_ns(), "status": "uploaded", **(extra or {})}
         with self._lock:
             self._write_json(d / "meta.json", meta)
         return meta

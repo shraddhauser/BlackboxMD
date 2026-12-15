@@ -2,12 +2,15 @@
 
 Findings JSON (one per study):
     {"study_id", "patient_ref", "modality",
-     "findings": [{"id", "code", "probability", "status", "evidence": {"heatmap"}}],
+     "findings": [{"id", "code", "probability", "status", "evidence": {"heatmap", "location"}}],
      "model_version"}
 
 Findings: the model's top class, plus every other class with probability >= ALTERNATIVE_AT.
-status: "confident" if it is the top class and its probability >= CONFIDENT_AT, otherwise "uncertain".
+status: for the top class with probability >= CONFIDENT_AT, "positive" (an abnormal class) or "negative" (the
+normal class); every other finding is "uncertain" (shown as "uncertain, refer to doctor").
 evidence.heatmap: URL of the Grad-CAM image for the top class; null for the other findings.
+evidence.location: where the Grad-CAM is strongest, as a region of the image (not an anatomical position); null
+when there is no heatmap.
 """
 
 import hashlib
@@ -17,9 +20,18 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional
 
+import numpy as np
+
+from reporting.report import NORMAL_CODES
+
 CONFIDENT_AT = 0.80
 ALTERNATIVE_AT = 0.20
-MODALITIES = ("CT", "XRAY", "MRI")
+HOTSPOT_AT = 0.5  # share of the Grad-CAM maximum that counts as "highlighted"
+MODALITIES = ("CT", "XRAY", "MRI", "ULTRASOUND")
+IN_DEVELOPMENT = {
+    "ULTRASOUND": "Ultrasound analysis is in development: the clip was received and stored, but no model analyses it "
+                  "yet",
+}
 
 
 class ModelUnavailable(Exception):
@@ -75,6 +87,34 @@ def probabilities_of(result: dict) -> dict:
     return {result["prediction"]: float(result["probability"])}
 
 
+def cam_location(cam) -> Optional[dict]:
+    """Describe where a Grad-CAM map is strongest: one of 9 image regions, plus the highlighted share of the image.
+
+    Image left/right, not the patient's side. This is where the model looked, not a measured lesion position.
+    """
+    if cam is None:
+        return None
+    cam = np.asarray(cam, dtype=np.float64)
+    if cam.ndim != 2 or cam.size == 0 or not np.isfinite(cam).all() or cam.max() <= 0:
+        return None
+    mask = cam >= HOTSPOT_AT * cam.max()
+    ys, xs = np.nonzero(mask)
+    w = cam[mask]
+    cy = float((ys + 0.5) @ w / w.sum() / cam.shape[0])
+    cx = float((xs + 0.5) @ w / w.sum() / cam.shape[1])
+    vertical = "upper" if cy < 1 / 3 else "middle" if cy < 2 / 3 else "lower"
+    horizontal = "left" if cx < 1 / 3 else "centre" if cx < 2 / 3 else "right"
+    region = "centre" if (vertical, horizontal) == ("middle", "centre") else f"{vertical} {horizontal}"
+    return {"region": region, "area_percent": round(100 * float(mask.mean()), 1),
+            "centre_xy": [round(cx, 3), round(cy, 3)]}
+
+
+def finding_status(code: str, probability: float, is_top: bool) -> str:
+    if not is_top or probability < CONFIDENT_AT:
+        return "uncertain"
+    return "negative" if code in NORMAL_CODES else "positive"
+
+
 def to_findings(study: dict, result: dict, model_version: str, heatmap_url: Optional[str]) -> dict:
     probs = probabilities_of(result)
     top = result["prediction"]
@@ -83,13 +123,13 @@ def to_findings(study: dict, result: dict, model_version: str, heatmap_url: Opti
         "id": f"{study['study_id']}-1",
         "code": top,
         "probability": round(top_p, 4),
-        "status": "confident" if top_p >= CONFIDENT_AT else "uncertain",
-        "evidence": {"heatmap": heatmap_url},
+        "status": finding_status(top, top_p, True),
+        "evidence": {"heatmap": heatmap_url, "location": cam_location(result.get("cam")) if heatmap_url else None},
     }]
     others = sorted(((c, p) for c, p in probs.items() if c != top and p >= ALTERNATIVE_AT), key=lambda cp: -cp[1])
     for n, (code, p) in enumerate(others, start=2):
         findings.append({"id": f"{study['study_id']}-{n}", "code": code, "probability": round(float(p), 4),
-                         "status": "uncertain", "evidence": {"heatmap": None}})
+                         "status": "uncertain", "evidence": {"heatmap": None, "location": None}})
     return {"study_id": study["study_id"], "patient_ref": study["patient_ref"], "modality": study["modality"],
             "findings": findings, "model_version": model_version}
 
@@ -106,6 +146,8 @@ class ModalityRouter:
             raise ModelUnavailable(f"Unknown modality {modality}")
         if modality in self._overrides:
             return self._overrides[modality]
+        if modality in IN_DEVELOPMENT:
+            raise ModelUnavailable(IN_DEVELOPMENT[modality])
         if modality not in self._cache:
             self._cache[modality] = load_real_predictor(modality)  # raises ModelUnavailable; not cached then
         return self._cache[modality]

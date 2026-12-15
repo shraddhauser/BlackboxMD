@@ -69,7 +69,7 @@ def load_rgb(path) -> Image.Image:
         return img.convert("RGB")
 
 
-def make_gradcam(model: torch.nn.Module, arch: str, image: Image.Image, target_index: int) -> Image.Image:
+def make_gradcam(model: torch.nn.Module, arch: str, image: Image.Image, target_index: int, return_cam: bool = False):
     """Grad-CAM overlay (IMAGE_SIZE x IMAGE_SIZE) for one image and one class, using pytorch-grad-cam."""
     device = next(model.parameters()).device
     model.eval()
@@ -80,4 +80,5 @@ def make_gradcam(model: torch.nn.Module, arch: str, image: Image.Image, target_i
     x = eval_transform()(image.convert("RGB")).unsqueeze(0).to(device)
     with GradCAM(model=model, target_layers=[gradcam_target_layer(model, arch)]) as cam:
         heatmap = cam(input_tensor=x, targets=[ClassifierOutputTarget(target_index)])[0]
-    return Image.fromarray(show_cam_on_image(rgb, heatmap, use_rgb=True))
+    overlay = Image.fromarray(show_cam_on_image(rgb, heatmap, use_rgb=True))
+    return (overlay, heatmap) if return_cam else overlay  # heatmap: float array in [0, 1]

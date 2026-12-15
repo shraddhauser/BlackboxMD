@@ -82,7 +82,7 @@ def get_temperature(weights_path: Path) -> float:
         return 1.0
 
 
-def make_gradcam(model: nn.Module, image: Image.Image, target_index: int) -> Image.Image:
+def make_gradcam(model: nn.Module, image: Image.Image, target_index: int, return_cam: bool = False):
     """Grad-CAM overlay (IMAGE_SIZE x IMAGE_SIZE) on the last dense block, as in BlackboxMD, via pytorch-grad-cam."""
     device = next(model.parameters()).device
     model.eval()
@@ -92,4 +92,5 @@ def make_gradcam(model: nn.Module, image: Image.Image, target_index: int) -> Ima
     x = eval_transform()(image.convert("RGB")).unsqueeze(0).to(device)
     with GradCAM(model=model, target_layers=[model.features.denseblock4]) as cam:
         heatmap = cam(input_tensor=x, targets=[ClassifierOutputTarget(target_index)])[0]
-    return Image.fromarray(show_cam_on_image(rgb, heatmap, use_rgb=True))
+    overlay = Image.fromarray(show_cam_on_image(rgb, heatmap, use_rgb=True))
+    return (overlay, heatmap) if return_cam else overlay  # heatmap: float array in [0, 1]

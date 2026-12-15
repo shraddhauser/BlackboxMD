@@ -46,6 +46,7 @@ def predict(image_path, weights_path=None):
     prediction: one of NOR, MINF, DCM, HCM, RV
     probability: model probability of the predicted class (0-1)
     probabilities: dict class -> probability
+    cam: Grad-CAM map (2D float array in [0, 1], same size as the overlay)
     gradcam: PIL image, Grad-CAM for the predicted class over the 224x224 input slice
     """
     model, class_names = load_model(weights_path)
@@ -54,11 +55,13 @@ def predict(image_path, weights_path=None):
     with torch.no_grad():
         probs = torch.softmax(model(eval_transform()(image).unsqueeze(0).to(device)), dim=1)[0].cpu()
     index = int(probs.argmax())
+    overlay, cam = make_gradcam(model, image, index, return_cam=True)
     return {
         "prediction": class_names[index],
         "probability": float(probs[index]),
         "probabilities": {c: float(p) for c, p in zip(class_names, probs)},
-        "gradcam": make_gradcam(model, image, index),
+        "gradcam": overlay,
+        "cam": cam,
     }
 
 
