@@ -6,7 +6,7 @@ import { About, Features, How } from './pages/Info';
 import Dashboard from './pages/Dashboard';
 import './index.css';
 const NAV = [['/','Home'],['/about','About'],['/features','Features'],['/how','How it works'],['/start','Get started']];
-function Top() { const { pathname } = useLocation(); useEffect(() => window.scrollTo(0, 0), [pathname]); return null; }
+function Top() { const { pathname } = useLocation(); useEffect(() => { window.scrollTo(0, 0); }, [pathname]); return null; }
 createRoot(document.getElementById('root')).render(
   <HashRouter><Top />
     <header className="sticky top-0 z-10 bg-white/95 border-b border-sky">
