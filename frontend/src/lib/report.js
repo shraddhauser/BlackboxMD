@@ -34,11 +34,11 @@ export function makeReport(scans, patientId, result, clip) {
     font(13.5, true, WHITE); pdf.text(title, L + 4, y + 7.6);
     y += 15;
   }
-  function sub(title) { room(14); font(11, true, NAVY); pdf.text(title, L, y + 4); y += 7.5; }
+  function sub(title, keep = 14) { room(keep); font(11, true, NAVY); pdf.text(title, L, y + 4); y += 7.5; } // keep: room for what follows, so a heading is never left alone
   // one row of label/value boxes; cells: [[label, value, colour?], ...] sharing the width
   function row(cells) {
     const cw = W / cells.length;
-    const laid = cells.map(([label, value, colour]) => ({ label: wrap(label, LABEL_W - 2, 9.5, true), value: wrap(value || '-', cw - LABEL_W - 5), colour }));
+    const laid = cells.map(([label, value, colour]) => ({ label: wrap(label, LABEL_W - 2, 9.5, true), value: wrap(value ?? '-', cw - LABEL_W - 5, 9.5, Boolean(colour)), colour }));
     const h = Math.max(...laid.map(c => Math.max(c.label.length, c.value.length))) * LINE + 4;
     room(h + 2);
     laid.forEach((c, k) => {
@@ -94,7 +94,7 @@ export function makeReport(scans, patientId, result, clip) {
   row([['Created', new Date().toLocaleString()], ['Template', rep ? `v${rep.template_version}` : '-']]);
   if (rep) {
     for (const s of rep.study_rows) {
-      sub(`Study ${s.n}: ${s.modality_name}`);
+      sub(`Study ${s.n}: ${s.modality_name}`, 30);
       row([['Study ID', s.study_id]]);
       row([['Scan date', s.scan_date_text], ['Modality', s.modality_name]]);
       row([['Input', s.source], ['Analysis', s.analysis, s.analysis === 'analysed' ? null : STATUS_COLOUR.uncertain]]);
@@ -109,10 +109,11 @@ export function makeReport(scans, patientId, result, clip) {
   bar('2. Findings');
   if (rep) {
     for (const s of rep.study_rows) {
-      sub(`Study ${s.n}: ${s.modality_name}`);
+      sub(`Study ${s.n}: ${s.modality_name}`, 36);
       const rows = rep.finding_rows.filter(r => r.study_id === s.study_id);
       if (!rows.length) { row([['Result', s.analysis, STATUS_COLOUR.uncertain]]); continue; }
       rows.forEach(r => {
+        room(26); // keep a finding's two rows on one page
         row([['Finding', r.abnormality], ['Status', r.status_text, STATUS_COLOUR[r.status]]]);
         row([['Probability', `${r.probability_text} (model output)`], ['Location', r.location_text]]);
       });
@@ -137,7 +138,7 @@ export function makeReport(scans, patientId, result, clip) {
   bar('6. Explainability');
   if (rep) {
     for (const e of rep.explainability_rows) {
-      sub(`Study ${e.n}: ${e.modality_name}`);
+      sub(`Study ${e.n}: ${e.modality_name}`, 36);
       row([['Explains', e.explains], ['Method', e.method]]);
       row([['Highlighted region', e.region_text]]);
       images([{ src: result.heatmaps[e.study_id], caption: `Grad-CAM, study ${e.n}` }]);
