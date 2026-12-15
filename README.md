@@ -7,7 +7,7 @@ for clinical use.**
 |---|---|
 | `models/xray/` | Chest X-ray pneumonia classifier (DenseNet-121, trained once on Colab): test accuracy 89.4%, AUROC 0.972, specificity only 72.6%, see its README |
 | `models/ct/` | Lung CT 4-class classifier from BlackboxMD (trained, v2 weights): `predict()` with Grad-CAM |
-| `models/mri/` | ACDC cardiac MRI 5-class classifier (ResNet-18, one slice per patient): training, Grad-CAM and `predict()` written; not trained yet |
+| `models/mri/` | ACDC cardiac MRI 5-class classifier (ResNet-18, one slice per patient, trained once on Colab): test accuracy 56% (95% CI 42-70%) on 50 patients; weak, see its README |
 | `backend/` | FastAPI: upload studies (image, DICOM, NIfTI, ultrasound clip), modality router, findings JSON, combined report |
 | `frontend/` | React web app: upload, Grad-CAM, results, PDF report form |
 | `reporting/` | Fixed 6-section report per patient (information, findings, cross-scan comparison, impression, recommendation, explainability) |
@@ -15,8 +15,7 @@ for clinical use.**
 | `docs/` | Documentation |
 
 X-ray numbers come from `models/xray/outputs/metrics.json`. Uploading one scan or two gives identical results (no
-fusion model): [docs/results/single_vs_two_scans.md](docs/results/single_vs_two_scans.md). No MRI results are reported until a training run has
-produced `models/mri/outputs/metrics.json`.
+fusion model): [docs/results/single_vs_two_scans.md](docs/results/single_vs_two_scans.md). MRI numbers come from `models/mri/outputs/metrics.json`.
 
 ## Run (Windows, one command)
 

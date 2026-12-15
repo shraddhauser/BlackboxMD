@@ -13,6 +13,37 @@ end-diastole (ED) volume. That gives about 80 training, 20 validation and 50 tes
 accuracy by 2 percentage points. `metrics.json` reports the sizes per class and a bootstrap 95% confidence interval.
 Results are not comparable to ACDC challenge results, which use segmentations of full 3D+time volumes.
 
+## Results
+
+One run on Colab (Tesla T4): ResNet-18 (ImageNet-pretrained), 60 epochs in 0.7 minutes, best epoch 18 by
+validation. Test set: the dataset's `testing` folder, 50 patients (10 per class), one slice each.
+
+| Metric | Value |
+|---|---:|
+| Accuracy | 56% (28 of 50), bootstrap 95% CI 42% to 70% |
+| Macro F1 | 0.56 |
+
+| Class | Recall | Precision | n |
+|---|---:|---:|---:|
+| NOR (normal) | 30% | 30% | 10 |
+| MINF | 70% | 64% | 10 |
+| DCM | 80% | 50% | 10 |
+| HCM | 50% | 62.5% | 10 |
+| RV | 50% | 100% | 10 |
+
+Confusion matrix (rows true, columns predicted; NOR, MINF, DCM, HCM, RV):
+`[[3,1,4,2,0], [2,7,1,0,0], [1,0,8,1,0], [2,2,1,5,0], [2,1,2,0,5]]`
+
+Source: `outputs/metrics.json` from `python models/mri/train.py` (notebook `mri_colab.ipynb`). The same accuracy and
+confusion matrix were reproduced from `best_model.pth` with `predict()` on the 50 test volumes on a second machine.
+
+**Read with care:** this model is weak. Chance level for 5 balanced classes is 20%; 56% is above that, but the 95% CI
+is wide (42-70%) and only 3 of 10 normal hearts are called normal, so a "disease" output is often wrong. It was
+trained on 80 single slices. Treat any MRI output as a low-confidence hint for a cardiologist, never as a finding.
+The report marks most MRI outputs "uncertain" because probabilities rarely reach 0.80.
+
+![Confusion matrix](outputs/confusion_matrix.png)
+
 ## Train (Colab, at most 15 minutes)
 
 1. Put the ACDC zip in the top level of your Google Drive. It must contain the `patientXXX` folders with `Info.cfg`
