@@ -16,18 +16,22 @@ from pathlib import Path
 import torch
 
 try:
-    from .common import (CLASS_NAMES, WEIGHTS_PATH, build_model, download_weights, eval_transform, get_temperature,
-                         load_rgb, make_gradcam)
+    from .common import (CLASS_NAMES, IMAGE_SIZE, build_model, default_weights_path, download_weights,
+                         eval_transform, get_temperature, load_rgb, make_gradcam)
+    from .standardize import standardize
 except ImportError:
-    from common import (CLASS_NAMES, WEIGHTS_PATH, build_model, download_weights, eval_transform, get_temperature,
-                        load_rgb, make_gradcam)
+    from common import (CLASS_NAMES, IMAGE_SIZE, build_model, default_weights_path, download_weights,
+                        eval_transform, get_temperature, load_rgb, make_gradcam)
+    from standardize import standardize
 
 _cache = {}
 
 
 def load_model(weights_path=None, device=None):
-    """Load (and cache) the BlackboxMD checkpoint; returns (model, class_names, temperature)."""
-    weights_path = Path(weights_path or os.environ.get("CT_WEIGHTS") or WEIGHTS_PATH)
+    """Load (and cache) a checkpoint; returns (model, class_names, temperature, image_size, preprocess).
+
+    Default: densenet121_v3.pth if present (standardised input, 224 px), else BlackboxMD's densenet121_v2.pth."""
+    weights_path = Path(weights_path or os.environ.get("CT_WEIGHTS") or default_weights_path())
     device = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
     key = (str(weights_path.resolve()), str(device))
     if key not in _cache:
@@ -38,7 +42,8 @@ def load_model(weights_path=None, device=None):
         model = build_model(len(class_names))
         model.load_state_dict(ckpt["model_state_dict"])
         model.to(device).eval()
-        _cache[key] = (model, class_names, get_temperature(weights_path))
+        _cache[key] = (model, class_names, get_temperature(weights_path), int(ckpt.get("image_size", IMAGE_SIZE)),
+                       ckpt.get("preprocess"))
     return _cache[key]
 
 
@@ -51,14 +56,16 @@ def predict(image_path, weights_path=None):
     cam: Grad-CAM map (2D float array in [0, 1], same size as the overlay)
     gradcam: PIL image, Grad-CAM for the predicted class over the 256x256 input
     """
-    model, class_names, temperature = load_model(weights_path)
+    model, class_names, temperature, size, preprocess = load_model(weights_path)
     device = next(model.parameters()).device
     image = load_rgb(image_path)
+    if preprocess == "standardize_v1":  # v3: body only, black background, body filling the frame
+        image = standardize(image)
     with torch.no_grad():
-        logits = model(eval_transform()(image).unsqueeze(0).to(device))[0].cpu()
+        logits = model(eval_transform(size)(image).unsqueeze(0).to(device))[0].cpu()
     probs = torch.softmax(logits / temperature, dim=0)
     index = int(probs.argmax())
-    overlay, cam = make_gradcam(model, image, index, return_cam=True)
+    overlay, cam = make_gradcam(model, image, index, return_cam=True, size=size)
     return {
         "prediction": class_names[index],
         "probability": float(probs[index]),

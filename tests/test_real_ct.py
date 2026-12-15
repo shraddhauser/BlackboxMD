@@ -28,7 +28,7 @@ def test_real_ct_end_to_end(tmp_path):
     body = c.post("/patients/DEMO-1/analyze").json()
     fj = body["studies"][0]
     assert fj["findings"][0]["code"] == "large.cell.carcinoma"
-    assert fj["model_version"].startswith("ct/densenet121_v2@sha256:68ff4b756801")
+    assert fj["model_version"].startswith(("ct/densenet121_v3@", "ct/densenet121_v2@sha256:68ff4b756801"))
     assert c.get(fj["findings"][0]["evidence"]["heatmap"]).status_code == 200
     text = c.get(body["report_url"], params={"format": "text"}).text
     assert "Large cell carcinoma" in text and "NOT A DIAGNOSIS" in text

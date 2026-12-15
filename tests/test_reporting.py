@@ -159,7 +159,7 @@ def test_ai_rows_explain_finding_and_model():
     r = rep["ai_rows"][0]
     assert r["result"] == "Adenocarcinoma" and r["scores"][0]["probability"] >= r["scores"][-1]["probability"]
     assert r["about"] and r["how"] and r["reliability"]
-    assert "81.8%" in " ".join(r["reliability"])
+    assert "81.8%" in " ".join(r["reliability"]) or "held-out test slices" in " ".join(r["reliability"])
     assert any("how the AI reached it" in line for line in section(rep, "Explainability"))
 
 

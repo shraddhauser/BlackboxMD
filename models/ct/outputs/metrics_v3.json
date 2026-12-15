@@ -1,0 +1,251 @@
+{
+  "model": "ct/densenet121_v3",
+  "created_utc": "2026-12-15T07:46:56+00:00",
+  "device": "cpu (laptop)",
+  "arch": "densenet121",
+  "pretrained": "ImageNet (torchvision)",
+  "image_size": 224,
+  "preprocess": "standardize_v1",
+  "best_epoch": 11,
+  "epochs_run": 14,
+  "run_minutes": 58.5,
+  "split": {
+    "method": "fold_0 of BlackboxMD data_splits/folds_v3.csv (near-duplicate groups kept together)",
+    "train": 534,
+    "val": 134,
+    "test": 178
+  },
+  "test": {
+    "accuracy": 0.6461,
+    "macro_f1": 0.5859,
+    "per_class": {
+      "adenocarcinoma": {
+        "precision": 0.5463,
+        "recall": 0.8806,
+        "f1": 0.6743,
+        "n": 67
+      },
+      "large.cell.carcinoma": {
+        "precision": 0.5556,
+        "recall": 0.1064,
+        "f1": 0.1786,
+        "n": 47
+      },
+      "normal": {
+        "precision": 0.7778,
+        "recall": 0.5385,
+        "f1": 0.6364,
+        "n": 13
+      },
+      "squamous.cell.carcinoma": {
+        "precision": 0.8462,
+        "recall": 0.8627,
+        "f1": 0.8544,
+        "n": 51
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "adenocarcinoma",
+        "large.cell.carcinoma",
+        "normal",
+        "squamous.cell.carcinoma"
+      ],
+      "rows_true_cols_pred": [
+        [
+          59,
+          4,
+          2,
+          2
+        ],
+        [
+          42,
+          5,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          7,
+          6
+        ],
+        [
+          7,
+          0,
+          0,
+          44
+        ]
+      ]
+    },
+    "accuracy_95ci_bootstrap": [
+      0.573,
+      0.7191
+    ],
+    "n_images": 178
+  },
+  "style_test": {
+    "what": "each test slice classified as it is and after restyle() (grey background 70, 25% zoom out, 1.3x brighter); a model that reads the disease gives the same answer",
+    "new_model_same_answer": 0.9438,
+    "new_model_accuracy_restyled": 0.6236,
+    "v2_model_same_answer": 0.4382,
+    "v2_model_accuracy": 0.9888,
+    "v2_model_accuracy_restyled": 0.4382,
+    "v2_note": "v2 was trained on another split (split_v2.csv); some of these test slices or near-duplicates of them may have been in its training data, so its plain accuracy here can be too high"
+  },
+  "history": [
+    {
+      "epoch": 1,
+      "backbone_frozen": true,
+      "lr": 0.001,
+      "train_loss": 1.3769,
+      "train_images": 534,
+      "val_accuracy": 0.4776,
+      "val_macro_f1": 0.4272,
+      "seconds": 68
+    },
+    {
+      "epoch": 2,
+      "backbone_frozen": false,
+      "lr": 0.0001,
+      "train_loss": 1.1006,
+      "train_images": 534,
+      "val_accuracy": 0.5896,
+      "val_macro_f1": 0.4854,
+      "seconds": 282
+    },
+    {
+      "epoch": 3,
+      "backbone_frozen": false,
+      "lr": 9.9e-05,
+      "train_loss": 0.8002,
+      "train_images": 534,
+      "val_accuracy": 0.7836,
+      "val_macro_f1": 0.7912,
+      "seconds": 270
+    },
+    {
+      "epoch": 4,
+      "backbone_frozen": false,
+      "lr": 9.4e-05,
+      "train_loss": 0.6633,
+      "train_images": 534,
+      "val_accuracy": 0.7612,
+      "val_macro_f1": 0.7368,
+      "seconds": 329
+    },
+    {
+      "epoch": 5,
+      "backbone_frozen": false,
+      "lr": 8.7e-05,
+      "train_loss": 0.5946,
+      "train_images": 534,
+      "val_accuracy": 0.7612,
+      "val_macro_f1": 0.7569,
+      "seconds": 272
+    },
+    {
+      "epoch": 6,
+      "backbone_frozen": false,
+      "lr": 7.8e-05,
+      "train_loss": 0.5541,
+      "train_images": 534,
+      "val_accuracy": 0.7164,
+      "val_macro_f1": 0.7252,
+      "seconds": 229
+    },
+    {
+      "epoch": 7,
+      "backbone_frozen": false,
+      "lr": 6.8e-05,
+      "train_loss": 0.5225,
+      "train_images": 534,
+      "val_accuracy": 0.8881,
+      "val_macro_f1": 0.8772,
+      "seconds": 226
+    },
+    {
+      "epoch": 8,
+      "backbone_frozen": false,
+      "lr": 5.6e-05,
+      "train_loss": 0.4408,
+      "train_images": 534,
+      "val_accuracy": 0.8806,
+      "val_macro_f1": 0.8559,
+      "seconds": 305
+    },
+    {
+      "epoch": 9,
+      "backbone_frozen": false,
+      "lr": 4.4e-05,
+      "train_loss": 0.4383,
+      "train_images": 534,
+      "val_accuracy": 0.8209,
+      "val_macro_f1": 0.8133,
+      "seconds": 283
+    },
+    {
+      "epoch": 10,
+      "backbone_frozen": false,
+      "lr": 3.2e-05,
+      "train_loss": 0.4048,
+      "train_images": 534,
+      "val_accuracy": 0.9254,
+      "val_macro_f1": 0.907,
+      "seconds": 256
+    },
+    {
+      "epoch": 11,
+      "backbone_frozen": false,
+      "lr": 2.2e-05,
+      "train_loss": 0.3977,
+      "train_images": 534,
+      "val_accuracy": 0.9328,
+      "val_macro_f1": 0.9238,
+      "seconds": 220
+    },
+    {
+      "epoch": 12,
+      "backbone_frozen": false,
+      "lr": 1.3e-05,
+      "train_loss": 0.3732,
+      "train_images": 534,
+      "val_accuracy": 0.8955,
+      "val_macro_f1": 0.8815,
+      "seconds": 216
+    },
+    {
+      "epoch": 13,
+      "backbone_frozen": false,
+      "lr": 6e-06,
+      "train_loss": 0.4228,
+      "train_images": 534,
+      "val_accuracy": 0.9254,
+      "val_macro_f1": 0.9168,
+      "seconds": 222
+    },
+    {
+      "epoch": 14,
+      "backbone_frozen": false,
+      "lr": 1e-06,
+      "train_loss": 0.3898,
+      "train_images": 534,
+      "val_accuracy": 0.9254,
+      "val_macro_f1": 0.9065,
+      "seconds": 214
+    }
+  ],
+  "args": {
+    "data": "<BlackboxMD repo folder>",
+    "fold": "fold_0",
+    "minutes": 100.0,
+    "max_epochs": 14,
+    "batch_size": 8,
+    "threads": 6,
+    "seed": 42
+  },
+  "versions": {
+    "python": "3.11.9",
+    "torch": "2.14.1+cpu"
+  }
+}

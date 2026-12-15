@@ -90,9 +90,11 @@ HOW_IT_WORKS = {
         "Grad-CAM on the network's last convolutional block shows which image regions raised that output.",
     ],
     "CT": [
-        "The CT slice is resized to 256 x 256 pixels and normalised.",
-        "A DenseNet-121 network trained in BlackboxMD on the Kaggle chest CT-scan dataset scores four classes "
-        "(adenocarcinoma, large cell carcinoma, squamous cell carcinoma, normal); probabilities are temperature-scaled.",
+        "The CT slice is standardised: only the body is kept on a black background, cropped to fill the frame, with "
+        "its contrast stretched, so images from different scanners look alike; then it is resized to 224 x 224 pixels.",
+        "A DenseNet-121 network (pretrained on ImageNet, retrained on 534 slices of the Kaggle chest CT-scan dataset, "
+        "a third of them deliberately restyled) scores four classes (adenocarcinoma, large cell carcinoma, squamous "
+        "cell carcinoma, normal).",
         "Grad-CAM on the last dense block shows which image regions raised the chosen class.",
     ],
     "MRI": [
@@ -103,6 +105,10 @@ HOW_IT_WORKS = {
         "Grad-CAM on the last residual block shows which image regions raised the chosen group.",
     ],
 }
+
+
+def label_of(code):
+    return code.replace(".", " ")
 
 
 def _metrics(modality):
@@ -149,6 +155,28 @@ def reliability(modality, code=None):
                 lines.append(f"When it said {code} there, it was right {rows[j][j]} of {said} times ({rows[j][j] / said:.0%}).")
         return lines, "models/mri/outputs/metrics.json"
     if modality == "CT":
+        v3 = ROOT / "models" / "ct" / "outputs" / "metrics_v3.json"
+        try:
+            m3 = json.loads(v3.read_text(encoding="utf-8"))
+            using_v3 = (ROOT / "models" / "ct" / "weights" / "densenet121_v3.pth").is_file()
+        except (OSError, ValueError):
+            using_v3 = False
+        if using_v3:
+            t = m3["test"]
+            lo, hi = t["accuracy_95ci_bootstrap"]
+            lines = [f"On {t['n_images']} held-out test slices: accuracy {t['accuracy']:.0%} (95% CI {lo:.0%}-{hi:.0%}). "
+                     f"It gives the same answer for {m3['style_test']['new_model_same_answer']:.0%} of slices when "
+                     "their style (background, zoom, brightness) is changed."]
+            labels, rows = t["confusion_matrix"]["labels"], t["confusion_matrix"]["rows_true_cols_pred"]
+            if code in labels:
+                j = labels.index(code)
+                said = sum(r[j] for r in rows)
+                if said:
+                    lines.append(f"When it said {label_of(code)} there, it was right {rows[j][j]} of {said} times "
+                                 f"({rows[j][j] / said:.0%}).")
+            lines.append("It rarely recognises large cell carcinoma, and one CT slice cannot confirm a cancer type; "
+                         "that needs a biopsy.")
+            return lines, "models/ct/outputs/metrics_v3.json"
         return (["In grouped 5-fold cross-validation the training recipe reached 81.8% +/- 9.8% accuracy. This "
                  "checkpoint has no leakage-free test result of its own, and a probability near 100% can still be "
                  "wrong."], "BlackboxMD model card (results/metrics_v3_cv.json)")

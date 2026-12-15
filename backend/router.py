@@ -70,7 +70,7 @@ def load_real_predictor(modality: str) -> Predictor:
         infer = importlib.import_module(f"{package}.infer")
     except ImportError as e:
         raise ModelUnavailable(f"{modality} model code could not be imported: {e}") from e
-    weights = Path(common.WEIGHTS_PATH)
+    weights = Path(common.default_weights_path() if hasattr(common, "default_weights_path") else common.WEIGHTS_PATH)
     if not weights.is_file():
         raise ModelUnavailable(f"{modality} model weights not found ({weights.name}); the model has not been "
                                "trained or downloaded yet")

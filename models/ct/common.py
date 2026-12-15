@@ -24,7 +24,8 @@ MEAN = (0.485, 0.456, 0.406)
 STD = (0.229, 0.224, 0.225)
 
 HERE = Path(__file__).resolve().parent
-WEIGHTS_PATH = HERE / "weights" / "densenet121_v2.pth"
+V3_WEIGHTS_PATH = HERE / "weights" / "densenet121_v3.pth"  # retrained with standardize.py (models/ct/train.py)
+WEIGHTS_PATH = HERE / "weights" / "densenet121_v2.pth"     # BlackboxMD v2, downloadable
 CALIBRATION_PATH = HERE / "calibration.json"
 WEIGHTS_URL = "https://github.com/shraddhauser/BlackboxMD/releases/download/v2.0-weights/densenet121_v2.pth"
 WEIGHTS_SHA256 = "68ff4b756801955eb2c7311f7f249002911d458f5f5301134ea7718e281da208"
@@ -36,9 +37,16 @@ def build_model(num_classes: int = len(CLASS_NAMES)) -> nn.Module:
     return model
 
 
-def eval_transform():
+def default_weights_path() -> Path:
+    """v3 when it exists (trained locally), otherwise the downloadable v2."""
+    # metrics_v3.json is written only when training has finished and been tested, so a half-trained v3 is never used
+    done = V3_WEIGHTS_PATH.is_file() and (HERE / "outputs" / "metrics_v3.json").is_file()
+    return V3_WEIGHTS_PATH if done else WEIGHTS_PATH
+
+
+def eval_transform(size: int = IMAGE_SIZE):
     return transforms.Compose([
-        transforms.Resize((IMAGE_SIZE, IMAGE_SIZE)),
+        transforms.Resize((size, size)),
         transforms.ToTensor(),
         transforms.Normalize(MEAN, STD),
     ])
@@ -82,14 +90,15 @@ def get_temperature(weights_path: Path) -> float:
         return 1.0
 
 
-def make_gradcam(model: nn.Module, image: Image.Image, target_index: int, return_cam: bool = False):
-    """Grad-CAM overlay (IMAGE_SIZE x IMAGE_SIZE) on the last dense block, as in BlackboxMD, via pytorch-grad-cam."""
+def make_gradcam(model: nn.Module, image: Image.Image, target_index: int, return_cam: bool = False,
+                 size: int = IMAGE_SIZE):
+    """Grad-CAM overlay (size x size) on the last dense block, as in BlackboxMD, via pytorch-grad-cam."""
     device = next(model.parameters()).device
     model.eval()
     for p in model.parameters():  # gradients must reach the target layer
         p.requires_grad_(True)
-    rgb = np.asarray(image.convert("RGB").resize((IMAGE_SIZE, IMAGE_SIZE)), dtype=np.float32) / 255.0
-    x = eval_transform()(image.convert("RGB")).unsqueeze(0).to(device)
+    rgb = np.asarray(image.convert("RGB").resize((size, size)), dtype=np.float32) / 255.0
+    x = eval_transform(size)(image.convert("RGB")).unsqueeze(0).to(device)
     with GradCAM(model=model, target_layers=[model.features.denseblock4]) as cam:
         heatmap = cam(input_tensor=x, targets=[ClassifierOutputTarget(target_index)])[0]
     overlay = Image.fromarray(show_cam_on_image(rgb, heatmap, use_rgb=True))

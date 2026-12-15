@@ -45,3 +45,6 @@ desktop.ini
 docs/demo/*.mp4
 docs/demo/*.webm
 docs/demo/*.pdf
+
+# demo images from public datasets (not redistributed)
+demo_images/
