@@ -1,0 +1,22 @@
+{
+  "n_xray_images": 200,
+  "n_normal": 100,
+  "n_pneumonia": 100,
+  "single_upload": {
+    "accuracy": 0.83,
+    "auroc": 0.9596,
+    "sensitivity": 0.99,
+    "specificity": 0.67
+  },
+  "two_scan_upload": {
+    "accuracy": 0.83,
+    "auroc": 0.9596,
+    "sensitivity": 0.99,
+    "specificity": 0.67
+  },
+  "max_abs_difference_xray_probability": 0.0,
+  "xray_top_class_changed": 0,
+  "xray_status_changed": 0,
+  "max_abs_difference_ct_probability": 0.0,
+  "ct_top_class_changed": 0
+}

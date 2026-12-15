@@ -14,7 +14,8 @@ for clinical use.**
 | ultrasound | Upload and checks only; the model is in development |
 | `docs/` | Documentation |
 
-X-ray numbers come from `models/xray/outputs/metrics.json`. No MRI results are reported until a training run has
+X-ray numbers come from `models/xray/outputs/metrics.json`. Uploading one scan or two gives identical results (no
+fusion model): [docs/results/single_vs_two_scans.md](docs/results/single_vs_two_scans.md). No MRI results are reported until a training run has
 produced `models/mri/outputs/metrics.json`.
 
 ## Run (Windows, one command)

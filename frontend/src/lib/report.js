@@ -29,7 +29,7 @@ export function makeReport(scans, patientId, result, clip) {
   }
   const room = h => { if (y + h > BOTTOM) { pdf.addPage(); header(); } };
   function bar(title) {
-    room(24);
+    room(60); // a section bar always has its first block under it
     pdf.setFillColor(...NAVY).rect(L, y, W, 11, 'F');
     font(13.5, true, WHITE); pdf.text(title, L + 4, y + 7.6);
     y += 15;
@@ -109,7 +109,7 @@ export function makeReport(scans, patientId, result, clip) {
   bar('2. Findings');
   if (rep) {
     for (const s of rep.study_rows) {
-      sub(`Study ${s.n}: ${s.modality_name}`, 36);
+      sub(`Study ${s.n}: ${s.modality_name}`, 100); // heading, finding rows and images together
       const rows = rep.finding_rows.filter(r => r.study_id === s.study_id);
       if (!rows.length) { row([['Result', s.analysis, STATUS_COLOUR.uncertain]]); continue; }
       rows.forEach(r => {
@@ -138,7 +138,7 @@ export function makeReport(scans, patientId, result, clip) {
   bar('6. Explainability');
   if (rep) {
     for (const e of rep.explainability_rows) {
-      sub(`Study ${e.n}: ${e.modality_name}`, 36);
+      sub(`Study ${e.n}: ${e.modality_name}`, 100);
       row([['Explains', e.explains], ['Method', e.method]]);
       row([['Highlighted region', e.region_text]]);
       images([{ src: result.heatmaps[e.study_id], caption: `Grad-CAM, study ${e.n}` }]);
