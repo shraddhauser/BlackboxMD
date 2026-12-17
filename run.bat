@@ -14,8 +14,14 @@ if not exist "models\ct\weights\densenet121_v2.pth" (
   echo [setup] Downloading the CT model weights - checked by SHA-256 ...
   ".venv\Scripts\python" models\ct\infer.py --download-weights || echo [warn] CT weights not downloaded: CT studies will show as not analysed.
 )
-if not exist "models\xray\outputs\best_model.pth" echo [note] X-ray weights missing: X-ray studies will show as not analysed.
-if not exist "models\mri\outputs\best_model.pth" echo [note] MRI weights missing: MRI studies will show as not analysed.
+set NEED=
+if not exist "models\xray\outputs\best_model.pth" set NEED=1
+if not exist "models\mri\outputs\best_model.pth" set NEED=1
+if not exist "models\ct\weights\densenet121_v3.pth" set NEED=1
+if defined NEED (
+  echo [setup] Downloading the X-ray, MRI and CT v3 weights - checked by SHA-256 ...
+  ".venv\Scripts\python" scripts\download_weights.py || echo [warn] Some weights were not downloaded: those studies will show as not analysed.
+)
 
 if /i "%~1"=="rebuild" goto build
 if not exist "frontend\dist\index.html" goto build

@@ -6,7 +6,7 @@ for clinical use.**
 | Folder | Status |
 |---|---|
 | `models/xray/` | Chest X-ray pneumonia classifier (DenseNet-121, trained once on Colab): test accuracy 89.4%, AUROC 0.972, specificity only 72.6%, see its README |
-| `models/ct/` | Lung CT 4-class classifier from BlackboxMD (trained, v2 weights): `predict()` with Grad-CAM |
+| `models/ct/` | Lung CT 4-class classifier: BlackboxMD v2, and v3 retrained with style standardisation (used when present): `predict()` with Grad-CAM |
 | `models/mri/` | ACDC cardiac MRI 5-class classifier (ResNet-18, one slice per patient, trained once on Colab): test accuracy 56% (95% CI 42-70%) on 50 patients; weak, see its README |
 | `backend/` | FastAPI: upload studies (image, DICOM, NIfTI, ultrasound clip), modality router, findings JSON, combined report |
 | `frontend/` | React web app: upload, Grad-CAM, results, PDF report form |
@@ -23,12 +23,14 @@ fusion model): [docs/results/single_vs_two_scans.md](docs/results/single_vs_two_
 run.bat
 ```
 
-It creates `.venv` and installs the requirements (first run only), downloads the CT weights (checked by SHA-256),
+It creates `.venv` and installs the requirements (first run only), downloads all model weights (each checked by SHA-256),
 builds the web app (first run, or `run.bat rebuild` after frontend changes; needs Node.js), then serves the app and
 the API at http://127.0.0.1:8000 and opens it. Stop it with Ctrl+C.
 
-The X-ray and MRI weights are not in git: put `best_model.pth` from the Colab outputs into `models/xray/outputs/`
-and `models/mri/outputs/`. Without them those studies show as "not analysed". Run it locally only: there is no login,
+Weights are not in git. `run.bat` downloads the X-ray, MRI and CT v3 weights from the release
+[`multimodal-weights-v1`](https://github.com/shraddhauser/BlackboxMD/releases/tag/multimodal-weights-v1)
+(`python scripts/download_weights.py`) and the CT v2 weights from BlackboxMD's `v2.0-weights` release. A study whose
+weights are missing shows as "not analysed". Run it locally only: there is no login,
 and real patient data must not be uploaded.
 
 ## Manual setup
