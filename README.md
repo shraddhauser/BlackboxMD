@@ -36,7 +36,9 @@ history (do not merge the two branches). It adds:
   standardises every slice first. Details and numbers: `models/ct/README.md` on that branch.
 
 To run it: `git clone -b multimodal https://github.com/shraddhauser/BlackboxMD.git`, then `run.bat` (Windows).
-The X-ray, MRI and CT v3 weights are not in the repository; without them those studies are listed as not analysed.
+`run.bat` downloads the X-ray, MRI and CT v3 weights from the
+[`multimodal-weights-v1`](https://github.com/shraddhauser/BlackboxMD/releases/tag/multimodal-weights-v1) release and
+checks each SHA-256.
 
 ## Demo
 
