@@ -22,6 +22,22 @@ report. It is a student research prototype for people learning about explainable
 grouped 5-fold cross-validation the method reaches **81.8% ± 9.8% accuracy** on 846 unique images
 (`results/metrics_v3_cv.json`), and results vary widely between folds.
 
+## Phase two: multimodal prototype
+
+This branch (`main`) is phase one, the lung CT app. Phase two lives on the
+[`multimodal`](https://github.com/shraddhauser/BlackboxMD/tree/multimodal) branch, a separate project with its own
+history (do not merge the two branches). It adds:
+
+* chest X-ray (pneumonia vs normal), lung CT and cardiac MRI (ACDC, five groups) models behind one FastAPI backend,
+  plus an ultrasound clip upload marked "in development";
+* a React dashboard with Grad-CAM for each scan, a patient history table across visits and a multi-page PDF report;
+* a retrained CT model (v3). Testing on a new CT image showed that this branch's v2 checkpoint partly learned the
+  image style of the dataset's sources rather than the disease (a slice with a visible mass was called normal); v3
+  standardises every slice first. Details and numbers: `models/ct/README.md` on that branch.
+
+To run it: `git clone -b multimodal https://github.com/shraddhauser/BlackboxMD.git`, then `run.bat` (Windows).
+The X-ray, MRI and CT v3 weights are not in the repository; without them those studies are listed as not analysed.
+
 ## Demo
 
 <!-- TODO(Shraddha): docs/images/demo.gif (at most 20 s and 8 MB): upload, result, explanation, PDF. Live demo link once the Space is public. -->
